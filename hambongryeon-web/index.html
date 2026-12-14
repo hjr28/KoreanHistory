@@ -1,0 +1,1748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ham Bong-ryeon</title>
+<meta name="claude:search" content="A murder mystery game set in 1799 Joseon Korea, based on a real case recorded by Jeong Yak-yong. The player reads old case files, collects clues, cross-checks them to find flaws in a past verdict, and writes a memorial to the king before the sundial reaches noon. Styled like aged paper documents with red seal stamps. A historical detective and document-investigation game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Nanum+Myeongjo:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* ───────── 색과 글꼴 ───────── */
+:root{
+  --paper:#efe5cf;          /* 바탕 한지 */
+  --paper-hi:#f6efdd;       /* 펼친 면 */
+  --paper-lo:#e4d7b9;       /* 그늘진 종이 */
+  --ink:#3a2a1f;            /* 먹색 (진한 갈색) */
+  --ink-soft:#6b5644;
+  --ink-faint:#a8937a;
+  --rule:#b9a283;           /* 괘선 */
+  --seal:#a8302a;           /* 인주 */
+  --seal-soft:rgba(168,48,42,.12);
+  --ribbon:#2f4a5c;         /* 책갈피 끈 */
+  --font-ko:"Nanum Myeongjo","Noto Serif KR","AppleMyungjo","Batang","Times New Roman",serif;
+  --font-en:"EB Garamond","Georgia","Times New Roman","Nanum Myeongjo","AppleMyungjo",serif;
+  --font:var(--font-en);
+  --gutter:16px;
+}
+html[lang="ko"]{ --font:var(--font-ko); }
+
+*{ box-sizing:border-box; }
+html,body{ margin:0; }
+body{
+  font-family:var(--font);
+  color:var(--ink);
+  background-color:var(--paper);
+  /* 한지: 섬유 결(노이즈) + 미세한 얼룩 */
+  background-image:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .27  0 0 0 0 .18  0 0 0 .09 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
+    radial-gradient(ellipse at 18% 22%, rgba(150,115,70,.08), transparent 45%),
+    radial-gradient(ellipse at 82% 70%, rgba(150,115,70,.07), transparent 40%),
+    radial-gradient(ellipse at 60% 10%, rgba(120,90,50,.05), transparent 30%);
+  min-height:100vh;
+  line-height:1.75;
+  font-size:17px;
+  -webkit-font-smoothing:antialiased;
+}
+html[lang="en"] body{ hyphens:auto; }
+button{ font:inherit; color:inherit; }
+[hidden]{ display:none !important; }
+
+/* ───────── 공통 단추 (각진 종이) ───────── */
+.btn{
+  background:var(--paper-hi);
+  border:1px solid var(--ink-soft);
+  padding:.45em .9em;
+  cursor:pointer;
+  line-height:1.3;
+  letter-spacing:.02em;
+  box-shadow:1px 1px 0 var(--rule);
+}
+.btn:hover{ background:var(--paper-lo); }
+.btn:focus-visible, .sent:focus-visible, .tab:focus-visible, .idx-item:focus-visible{ outline:2px solid var(--seal); outline-offset:2px; }
+.btn.primary{ background:var(--ink); color:var(--paper-hi); border-color:var(--ink); }
+.btn.primary:hover{ background:#2a1e15; }
+.btn b{ font-weight:700; margin-left:.25em; }
+
+/* ───────── 타이틀 ───────── */
+#viewTitle{
+  min-height:100vh; display:flex; align-items:center; justify-content:center;
+  padding:40px var(--gutter);
+}
+.title-sheet{
+  background:var(--paper-hi);
+  max-width:520px; width:100%;
+  padding:48px 32px;
+  text-align:center;
+  border:1px solid var(--ink-soft);
+  outline:4px double var(--rule); outline-offset:-12px;
+  box-shadow:0 6px 24px rgba(60,40,20,.12);
+}
+.title-sheet h1{ font-size:clamp(1.7rem,6vw,2.4rem); margin:0 0 .4em; font-weight:800; letter-spacing:.04em; }
+.title-sheet p{ color:var(--ink-soft); margin:0 0 2em; }
+.end-body{ text-align:left; margin:0 0 1.6em; }
+.end-body .eline{ margin:0 0 .9em; line-height:1.9; opacity:0; animation:inkin .9s ease-out forwards; }
+.end-body .eline.speak{ padding-left:12px; border-left:2px solid var(--seal); }
+.end-body .eline .who{ display:block; font-size:.85rem; color:var(--seal); font-weight:700; }
+.end-body .brush{ height:3px; width:0; background:var(--ink); margin:1.2em 0 1.4em; opacity:.8; animation:brush 1.4s ease-out forwards; }
+@keyframes brush{ to{ width:38%; } }
+.end-body .fact{ border:1px solid var(--rule); background:var(--paper); padding:12px 14px; font-size:.92rem; margin:1.2em 0 0; opacity:0; animation:inkin .9s ease-out forwards; }
+.end-body .fact p{ margin:0 0 .5em; color:var(--ink); }
+.end-body .fact p:last-child{ margin:0; }
+.end-body details{ opacity:0; animation:inkin .9s ease-out forwards; margin-top:1.2em; border-top:1px dashed var(--rule); padding-top:.8em; }
+.end-body summary{ cursor:pointer; font-weight:700; }
+.end-body details ol{ padding-left:1.4em; font-size:.9rem; color:var(--ink-soft); }
+.end-body details li{ margin-bottom:.35em; }
+.title-sheet .note{ font-size:.85rem; color:var(--ink-faint); margin:1em 0 0; }
+.title-actions{ display:flex; flex-direction:column; gap:12px; align-items:center; }
+/* 첫 화면 소개 */
+.about{ text-align:left; margin:0 0 1.8em; font-size:.95rem; line-height:1.65; }
+.about h2{ font-size:.95rem; margin:1em 0 .2em; color:var(--ink); letter-spacing:.03em; }
+.about h2:first-child{ margin-top:0; }
+.about p{ margin:0; color:var(--ink-soft); }
+.title-sheet .about p{ margin:0; }
+/* 플레이 안내 */
+.guide h3{ margin:0 0 .5em; }
+.guide .gbody p{ margin:0 0 .7em; }
+.guide .gbody ol{ margin:0 0 .7em; padding-left:1.3em; }
+.guide .gbody li{ margin-bottom:.35em; }
+.gfig{ border:1px dashed var(--rule); background:var(--paper); padding:14px 10px; margin:0 0 1em; display:flex; gap:10px; align-items:center; justify-content:center; flex-wrap:wrap; font-size:.86rem; line-height:1.4; }
+.gfig .gcard{ border:1px solid var(--rule); background:var(--paper-hi); padding:6px 10px; max-width:150px; text-align:center; }
+.gfig .gcard.on{ border-color:var(--ink-soft); }
+.gfig .gcard small{ display:block; color:var(--ink-faint); font-size:.75rem; }
+.gfig .garrow{ color:var(--ink-faint); font-size:1.1rem; }
+.gfig .gcol{ display:flex; flex-direction:column; gap:8px; align-items:center; }
+.gfig .gstamp{ display:flex; flex-direction:column; align-items:center; gap:4px; }
+.gfig .gstamp small{ font-size:.72rem; color:var(--seal); }
+.gfig .gseal{ color:var(--seal); font-weight:700; font-size:.75rem; }
+.gfig .gsent{ background-image:linear-gradient(var(--ink),var(--ink)); background-repeat:no-repeat; background-position:0 100%; background-size:100% 2px; padding-bottom:2px; }
+.gfig svg{ width:110px; height:66px; }
+.gnav{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:.4em; }
+.gnav .gpage{ font-size:.85rem; color:var(--ink-faint); }
+/* 처음 한 번 나오는 도움말 */
+.tip{ display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap; border:1px solid var(--seal); background:var(--paper-hi); padding:10px 14px; margin:0 0 14px; box-shadow:1px 1px 0 var(--rule); animation:inkin .4s ease-out; }
+.tip .speaker{ margin:0; }
+.tip p{ flex:1 1 220px; margin:0; }
+.name-field{ display:flex; flex-direction:column; align-items:center; gap:6px; font-size:.9rem; color:var(--ink-soft); }
+.name-field select{ font:inherit; font-size:1rem; padding:.3em .6em; border:1px solid var(--rule); background:#fffdf7; color:var(--ink); border-radius:4px; }
+.name-field .ticks-note{ font-size:.78rem; color:var(--ink-faint); max-width:20em; line-height:1.4; }
+.name-field input{ font:inherit; font-size:1rem; padding:.45em .7em; width:14em; max-width:100%; text-align:center; border:1px solid var(--rule); background:#fffdf7; color:var(--ink); border-radius:4px; }
+
+/* ───────── 상단 바 ───────── */
+.topbar{
+  position:sticky; top:0; z-index:20;
+  display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+  padding:8px var(--gutter);
+  background:rgba(239,229,207,.94);
+  backdrop-filter:blur(2px);
+  border-bottom:1px solid var(--rule);
+}
+.topbar .case-title{ font-weight:700; flex:1 1 auto; min-width:0; font-size:1rem; line-height:1.3; overflow-wrap:anywhere; }
+.tools{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.tools .btn{ font-size:.92rem; padding:.35em .7em; }
+
+/* 해시계 */
+.sundial-btn{ background:none; border:0; padding:0; cursor:pointer; display:flex; align-items:center; gap:6px; }
+.sundial-btn svg{ width:64px; height:38px; display:block; }
+.sundial-btn .sd-label{ font-size:.78rem; color:var(--ink-soft); line-height:1.15; text-align:left; }
+.sd-shadow{ transition:transform 1.2s cubic-bezier(.4,.1,.2,1); transform-origin:32px 34px; }
+.sd-tick{ stroke:var(--ink-soft); stroke-width:1; }
+.sd-tick.passed{ stroke:var(--seal); stroke-width:1.6; }
+.sundial-btn.moved svg{ animation:sdpulse 1.2s ease; }
+@keyframes sdpulse{ 0%{ filter:none } 40%{ filter:drop-shadow(0 0 3px rgba(168,48,42,.55)) } 100%{ filter:none } }
+
+/* ───────── 열람: 책 펼침면 ───────── */
+main{ padding:16px var(--gutter) 64px; max-width:1100px; margin:0 auto; }
+.book{
+  display:grid; grid-template-columns:minmax(220px,300px) 18px 1fr;
+  background:var(--paper-hi);
+  border:1px solid var(--ink-soft);
+  box-shadow:0 6px 24px rgba(60,40,20,.12);
+  min-height:70vh;
+}
+.page{ padding:28px 28px 36px; position:relative; min-width:0; }
+/* 사주쌍변: 면 테두리 이중 괘선 */
+.page::before{
+  content:""; position:absolute; inset:10px;
+  border:1px solid var(--rule); outline:1px solid var(--rule); outline-offset:3px;
+  pointer-events:none;
+}
+/* 판심: 가운데 접힌 자리 */
+.fold{
+  background:linear-gradient(90deg, rgba(0,0,0,.06), rgba(0,0,0,0) 40%, rgba(0,0,0,0) 60%, rgba(0,0,0,.06));
+  border-left:1px solid var(--rule); border-right:1px solid var(--rule);
+  position:relative;
+}
+.fold::after{ /* 어미 표시 */
+  content:""; position:absolute; left:50%; top:46px; width:10px; height:10px; transform:translate(-50%,0) rotate(45deg);
+  background:var(--ink-soft); opacity:.5;
+}
+.page-index h2{ font-size:1.05rem; margin:0 0 .8em; letter-spacing:.06em; }
+.idx-group{ margin:0 0 .9em; }
+.idx-group-title{ font-size:.8rem; color:var(--ink-faint); letter-spacing:.08em; margin:0 0 .2em; }
+.idx-item{
+  display:block; width:100%; text-align:left; background:none; border:0; cursor:pointer;
+  padding:.3em .4em .3em .7em; border-left:2px solid transparent; line-height:1.4;
+}
+.idx-item:hover{ background:var(--seal-soft); }
+.idx-item[aria-current="true"]{ border-left-color:var(--seal); font-weight:700; }
+.idx-item.locked{ color:var(--ink-faint); cursor:default; }
+.idx-item.locked:hover{ background:none; }
+.idx-item .lock-note{ display:block; font-size:.75rem; }
+.idx-item .read-dot{ display:inline-block; width:5px; height:5px; border-radius:50%; background:var(--ink-soft); margin-left:.4em; vertical-align:middle; opacity:.6; }
+
+.page-body .body-head{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:.4em; }
+.page-body h2{ font-size:1.4rem; margin:0; letter-spacing:.03em; }
+.doc-head{ color:var(--ink-soft); font-size:.9rem; letter-spacing:.06em; margin:1.1em 0 .6em; padding-bottom:.3em; border-bottom:1px solid var(--rule); }
+.idx-toggle{ display:none; }
+.sentences{ margin-top:.6em; }
+.sentences.reveal{ animation:inkin .7s ease-out; }
+@keyframes inkin{ from{ opacity:0; filter:blur(2px); } to{ opacity:1; filter:none; } }
+
+/* 누를 수 있는 문장: 옅은 점선 → 누르면 먹줄 */
+.sent{
+  cursor:pointer;
+  border-bottom:1px dotted var(--ink-faint);
+  background-image:linear-gradient(var(--ink),var(--ink));
+  background-repeat:no-repeat;
+  background-size:0% 2px;
+  background-position:0 95%;
+  transition:background-size .55s ease-out;
+  padding:0 1px;
+}
+.sent:hover{ background-color:var(--seal-soft); }
+.sent.inked{ background-size:100% 2px; border-bottom-color:transparent; }
+.sent-p{ margin:0 0 .75em; }
+.sent-p .sent-lbl{ font-weight:700; color:var(--ink); }
+.sent-p.quoted:not(.labeled){ padding-left:14px; border-left:2px solid var(--rule); font-style:italic; }
+.pending-note{ color:var(--ink-faint); font-style:italic; }
+
+/* 검(檢) 도장 (notes 6장) */
+.seal-area{ margin-top:1.6em; padding-top:1em; border-top:1px dashed var(--rule); display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+.seal-area .seal-note{ flex:1 1 220px; color:var(--ink-soft); font-size:.92rem; margin:0; }
+.geom{
+  width:64px; height:64px; flex:0 0 64px; display:flex; align-items:center; justify-content:center;
+  border:3px double var(--seal); color:var(--seal); font-family:var(--font-ko); font-weight:800; font-size:1.7rem;
+  transform:rotate(-8deg); background:var(--seal-soft);
+}
+.geom.fresh{ animation:stamp .35s ease-out; }
+.seal-area.asking{ display:block; }
+.seal-q{ font-weight:700; margin:0 0 .6em; }
+.seal-choices{ display:flex; flex-direction:column; gap:8px; }
+.seal-choices .btn{ text-align:left; }
+.tag.half{ border-style:dashed; border-color:var(--seal); color:var(--seal); }
+
+/* 등장인물 격자 (레퍼런스: 동그라미 안의 성씨) */
+.people{ display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:12px; margin-top:.8em; }
+.person{ border:1px solid var(--rule); background:var(--paper); padding:16px 14px; text-align:center; }
+.person .mark{
+  width:48px; height:48px; margin:0 auto 8px; display:flex; align-items:center; justify-content:center;
+  border:1px solid var(--seal); color:var(--seal); font-weight:800; font-family:var(--font-ko); font-size:1.15rem;
+}
+.person .pname{ font-weight:700; margin-bottom:.3em; }
+.person .pdesc{ font-size:.92rem; text-align:left; }
+
+/* ───────── 장부 ───────── */
+.ledger{
+  background:var(--paper-hi);
+  border:1px solid var(--ink-soft);
+  box-shadow:0 6px 24px rgba(60,40,20,.12);
+  position:relative;
+  padding:20px 24px 40px 44px;
+  min-height:70vh;
+}
+/* 선장본 제본선: 왼쪽 실 자국 */
+.ledger::before{
+  content:""; position:absolute; left:14px; top:0; bottom:0; width:12px;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 34px, var(--ink-soft) 34px 46px, transparent 46px 80px);
+  border-right:1px solid var(--rule);
+  opacity:.55;
+}
+/* 책갈피 끈 */
+.ledger::after{
+  content:""; position:absolute; left:46%; top:-6px; width:10px; height:72px;
+  background:var(--ribbon);
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 86%,0 100%);
+}
+.ledger-head{ display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+.ledger-head h2{ margin:0; font-size:1.5rem; letter-spacing:.04em; }
+.tabs{ display:flex; gap:2px; overflow-x:auto; border-bottom:1px solid var(--rule); margin-bottom:16px; scrollbar-width:thin; }
+.tab{
+  background:none; border:0; border-bottom:2px solid transparent; padding:.5em .85em; cursor:pointer;
+  white-space:nowrap; color:var(--ink-soft);
+}
+.tab[aria-selected="true"]{ color:var(--ink); border-bottom-color:var(--seal); font-weight:700; }
+.tab .count{ font-size:.8em; margin-left:.3em; color:var(--ink-faint); }
+.empty{
+  border:1px dashed var(--ink-faint); padding:22px 16px; text-align:center; color:var(--ink-soft);
+}
+
+/* 단서 묶음 */
+.pgroup{ margin-bottom:22px; }
+.pgroup > h3{ margin:0 0 .3em; font-size:1.15rem; }
+.kgroup{ margin:0 0 10px; }
+.kgroup > h4{ margin:.6em 0 .4em; font-size:.82rem; color:var(--ink-faint); font-weight:400; letter-spacing:.08em; }
+.card{
+  border:1px solid var(--rule); background:var(--paper); margin-bottom:8px;
+}
+.card-row{ display:flex; align-items:center; gap:10px; padding:10px 12px; }
+.star{ background:none; border:0; cursor:pointer; font-size:1.15rem; line-height:1; color:var(--ink-faint); padding:2px; }
+.star[aria-pressed="true"]{ color:var(--seal); }
+.card-title{ font-weight:700; flex:1 1 auto; min-width:0; overflow-wrap:anywhere; line-height:1.4; }
+.tags{ display:flex; gap:6px; flex-wrap:wrap; }
+.tag{
+  font-size:.75rem; line-height:1.2; padding:.25em .5em; border:1px solid var(--ink-faint); color:var(--ink-soft);
+  transform:rotate(-1.5deg); white-space:nowrap;
+}
+.tag.recon{ border-color:var(--seal); color:var(--seal); }
+.toggle{ background:none; border:0; cursor:pointer; font-size:1.25rem; line-height:1; color:var(--ink-soft); padding:2px 4px; }
+.card-body{ border-top:1px dashed var(--rule); padding:12px 14px 14px 40px; }
+.card-body .full{ margin:0 0 .6em; }
+.card-body .meta{ font-size:.85rem; color:var(--ink-soft); margin:0; }
+.card-body .meta + .meta{ margin-top:.2em; }
+
+/* 대조 (notes 8장) */
+.cmp-bar{
+  position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+  background:var(--paper-hi); border:1px solid var(--ink-soft); padding:10px 12px; margin-bottom:14px;
+}
+.cmp-bar .cmp-note{ flex:1 1 200px; margin:0; font-size:.9rem; color:var(--ink-soft); }
+.cmp-bar .cmp-count{ font-weight:700; }
+.card-title.pick{ background:none; border:0; padding:0; text-align:left; font:inherit; font-weight:700; color:inherit; cursor:pointer; }
+.card-title.pick:hover{ color:var(--seal); }
+.card.selected{ border-color:var(--seal); box-shadow:inset 3px 0 0 var(--seal); }
+.cmp-pair{ display:grid; gap:10px; margin:0 0 1em; }
+.cmp-pair .cmp-clue{ border:1px solid var(--rule); background:var(--paper); padding:10px 12px; }
+.cmp-pair .cmp-clue b{ display:block; margin-bottom:.2em; }
+.cmp-choices{ display:flex; flex-direction:column; gap:8px; }
+.cmp-choices .btn{ text-align:left; }
+.cmp-result{ display:flex; gap:14px; align-items:flex-start; margin-top:.4em; }
+.cmp-result p{ margin:0; }
+.cmp-result .why{ margin-top:.4em; }
+.stamp-en{ flex:0 0 auto; display:flex; flex-direction:column; align-items:center; gap:6px; }
+.stamp-en small{ font-size:.72rem; color:var(--seal); letter-spacing:.03em; }
+.flaw-legend{ font-size:.85rem; color:var(--ink-soft); margin:0 0 12px; }
+.rstamp{
+  flex:0 0 auto; border:3px double var(--seal); color:var(--seal); font-family:var(--font-ko); font-weight:800;
+  font-size:1.25rem; padding:.2em .35em; transform:rotate(-8deg); background:var(--seal-soft); letter-spacing:.05em;
+}
+.rstamp.fresh{ animation:stamp .35s ease-out; }
+.rstamp.small{ font-size:.85rem; border-width:2px; border-style:solid; padding:.1em .3em; }
+.record{ display:flex; gap:12px; align-items:flex-start; border-bottom:1px dotted var(--rule); padding:10px 0; }
+.record .rbody{ flex:1 1 auto; min-width:0; }
+.record .rpair{ font-weight:700; margin:0 0 .2em; }
+.record .rnote{ margin:0; color:var(--ink-soft); font-size:.92rem; }
+.card-body .rec-list{ list-style:none; padding:0; margin:.2em 0 0; font-size:.85rem; color:var(--ink-soft); }
+
+/* 원칙 면 */
+.principle{ margin-bottom:18px; padding-left:14px; border-left:2px solid var(--seal); }
+.principle h3{ margin:0 0 .2em; font-size:1.1rem; }
+.principle p{ margin:0; }
+.principle .cite{ font-size:.8rem; color:var(--ink-faint); margin-top:.3em; }
+.page-note{ color:var(--ink-faint); font-size:.85rem; margin:0 0 14px; }
+
+/* 헛점 칸 */
+.flaw{ display:flex; gap:12px; align-items:center; border:1px solid var(--rule); background:var(--paper); padding:12px; margin-bottom:8px; }
+.flaw .fid{ font-weight:800; color:var(--ink-soft); min-width:2.2em; }
+.flaw .fclaim{ flex:1 1 auto; min-width:0; }
+.flaw.done{ border-color:var(--seal); }
+.flaw .fwhy{ margin:.35em 0 0; font-size:.9rem; color:var(--ink-soft); }
+.flaw .fprog{ margin:.3em 0 0; font-size:.8rem; color:var(--seal); letter-spacing:.15em; }
+.outline{ border:1px solid var(--seal); background:var(--seal-soft); padding:16px 18px; margin-bottom:18px; }
+.outline h3{ margin:0 0 .4em; }
+.outline p{ margin:0 0 .6em; }
+.outline .doubt{ color:var(--ink-soft); font-size:.92rem; }
+.report{ max-width:640px; margin:0 auto; }
+.report h2{ font-size:1.3rem; margin:0 0 .8em; text-align:center; letter-spacing:.05em; }
+.report ol{ padding-left:1.4em; }
+.report li{ margin-bottom:.6em; }
+.report li b{ display:block; }
+.report .seal-row{ display:flex; justify-content:flex-end; align-items:center; gap:14px; margin-top:1em; min-height:72px; }
+.flaw .slot{ width:44px; height:44px; flex:0 0 44px; border:1px dashed var(--ink-faint); display:flex; align-items:center; justify-content:center; color:var(--ink-faint); font-weight:700; }
+
+/* 사건 경위 */
+.timeline{ list-style:none; padding:0; margin:0; border-left:1px solid var(--rule); }
+.timeline li{ position:relative; padding:0 0 14px 18px; }
+.timeline li::before{ content:""; position:absolute; left:-4px; top:.7em; width:7px; height:7px; background:var(--ink-soft); transform:rotate(45deg); }
+
+/* ───────── 장면 (프롤로그, 라운드 1) ───────── */
+.scene{
+  background:var(--paper-hi); border:1px solid var(--ink-soft);
+  box-shadow:0 6px 24px rgba(60,40,20,.12);
+  max-width:760px; margin:0 auto; padding:36px 32px 32px; position:relative; min-height:50vh;
+}
+.scene::before{ content:""; position:absolute; inset:10px; border:1px solid var(--rule); pointer-events:none; }
+.scene > *{ position:relative; }
+.line{ margin:0 0 1.2em; animation:inkin .6s ease-out; }
+.line p{ margin:0; font-size:1.08rem; line-height:1.85; }
+.line.narration p{ color:var(--ink-soft); }
+.line.past{ opacity:.55; }
+/* 끼어드는 대사: 옆에서 밀고 들어오며 장면이 한 번 흔들린다 */
+.line.interrupt{ border-left:3px solid var(--seal); padding-left:12px; animation:barge .5s cubic-bezier(.2,.9,.3,1); }
+.line.interrupt .speaker{ background:var(--seal); color:var(--paper-hi); }
+.line.interrupt .burst{ display:inline-block; margin-left:.5em; color:var(--seal); font-weight:800; font-size:1.1rem; animation:stamp .35s ease-out; }
+@keyframes barge{ 0%{ opacity:0; transform:translateX(48px); } 55%{ opacity:1; transform:translateX(-8px); } 75%{ transform:translateX(4px); } 100%{ transform:none; } }
+.scene.jolt{ animation:jolt .4s ease-out; }
+@keyframes jolt{ 0%,100%{ transform:none; } 20%{ transform:translateX(-6px); } 40%{ transform:translateX(5px); } 60%{ transform:translateX(-3px); } 80%{ transform:translateX(2px); } }
+.scene-actions{ display:flex; flex-direction:column; gap:10px; margin-top:14px; }
+.scene-actions .btn{ text-align:left; padding:.7em 1em; }
+.scene-actions .btn.next{ align-self:flex-end; text-align:center; }
+.ask{ font-weight:700; margin:.6em 0 .2em; }
+
+/* 서고: 문서함 */
+.shelf{ display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:12px; margin:8px 0 16px; }
+.docbox{
+  text-align:left; background:var(--paper); border:1px solid var(--rule); padding:14px 14px 16px; cursor:pointer;
+  position:relative; min-height:118px; box-shadow:inset 0 -3px 0 var(--paper-lo);
+}
+.docbox:hover{ border-color:var(--ink-soft); }
+.docbox .dname{ display:block; font-weight:700; margin-bottom:.35em; line-height:1.4; padding-right:56px; }
+.docbox .ddesc{ display:block; font-size:.9rem; color:var(--ink-soft); line-height:1.6; }
+.docbox[aria-pressed="true"]{ border-color:var(--ink); background:var(--paper-hi); }
+.docbox .seal{
+  position:absolute; right:10px; top:10px; border:2px solid var(--seal); color:var(--seal);
+  font-size:.75rem; font-weight:700; padding:.15em .4em; transform:rotate(-8deg); opacity:0;
+}
+.docbox[aria-pressed="true"] .seal{ opacity:1; animation:stamp .35s ease-out; }
+@keyframes stamp{ from{ transform:rotate(-8deg) scale(1.6); opacity:0; } to{ transform:rotate(-8deg) scale(1); opacity:1; } }
+.shelf-foot{ display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+.shelf-foot .count{ color:var(--ink-soft); }
+.shelf-foot .btns{ display:flex; gap:8px; flex-wrap:wrap; }
+.btn[disabled]{ opacity:.45; cursor:default; }
+@media (max-width: 760px){ .scene{ padding:26px 20px 24px; } }
+
+/* ───────── 배움 자료 허브 ───────── */
+.learn{ max-width:820px; margin:0 auto; padding:28px var(--gutter) 60px; }
+.learn-head{ display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+.learn-head h1{ margin:0; font-size:1.7rem; letter-spacing:.04em; }
+.learn-intro{ color:var(--ink-soft); margin:.6em 0 1.4em; }
+.shelf-block{ margin-bottom:26px; }
+.shelf-block > h2{ font-size:1.15rem; margin:0 0 .6em; padding-bottom:.3em; border-bottom:1px solid var(--rule); }
+.lcards{ display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:10px; }
+.lcard{ text-align:left; background:var(--paper); border:1px solid var(--rule); padding:12px 14px; cursor:pointer; font:inherit; color:inherit; display:flex; flex-direction:column; gap:6px; min-height:84px; }
+.lcard:hover{ border-color:var(--ink-soft); }
+.lcard .lid{ font-size:.78rem; color:var(--ink-faint); letter-spacing:.06em; }
+.lcard .ltitle{ font-weight:700; line-height:1.4; }
+.lcard .lmarks{ display:flex; gap:6px; flex-wrap:wrap; margin-top:auto; }
+.tag.found{ border-color:var(--seal); color:var(--seal); }
+.tag.notfound{ border-style:dashed; color:var(--ink-faint); }
+.tag.ctx{ font-style:italic; }
+.lsheet .lbody p{ margin:0 0 .8em; }
+.lsheet table{ width:100%; border-collapse:collapse; font-size:.85rem; margin:0 0 1em; }
+.lsheet th, .lsheet td{ border:1px solid var(--rule); padding:.35em .5em; text-align:left; vertical-align:top; }
+.lsheet th{ background:var(--paper); }
+.lsheet .lconn{ border-left:2px solid var(--seal); padding-left:10px; margin:1em 0; }
+.lsheet .lconn b{ display:block; font-size:.82rem; color:var(--seal); }
+.lsheet .lsrc{ font-size:.8rem; color:var(--ink-faint); margin:0; }
+.learn-sources{ font-size:.8rem; color:var(--ink-faint); border-top:1px dashed var(--rule); padding-top:1em; margin-top:1em; }
+.learn-sources p{ margin:0 0 .4em; }
+
+/* ───────── 대화 상자 ───────── */
+.overlay{ position:fixed; inset:0; background:rgba(40,28,18,.45); display:flex; align-items:center; justify-content:center; z-index:50; padding:var(--gutter); }
+.sheet{
+  background:var(--paper-hi); border:1px solid var(--ink-soft); max-width:520px; width:100%;
+  padding:24px; box-shadow:0 10px 40px rgba(40,25,10,.3); max-height:85vh; overflow:auto;
+  animation:inkin .4s ease-out;
+}
+.sheet h3{ margin:0 0 .6em; font-size:1.15rem; }
+.sheet .quote{ font-size:1.1rem; line-height:1.8; margin:0 0 .8em; }
+.sheet .cite{ font-size:.82rem; color:var(--ink-faint); margin:0 0 1em; }
+.sheet .actions{ display:flex; justify-content:flex-end; gap:8px; margin-top:14px; }
+.speaker{ display:inline-block; font-weight:700; color:var(--seal); border:1px solid var(--seal); padding:.1em .5em; margin-bottom:.6em; font-size:.9rem; }
+.doclist{ list-style:none; padding:0; margin:0 0 1em; }
+.doclist li{ display:flex; justify-content:space-between; gap:12px; padding:.35em 0; border-bottom:1px dotted var(--rule); }
+.doclist .req{ font-size:.78rem; color:var(--ink-faint); white-space:nowrap; }
+
+/* 알림 */
+.toast{
+  position:fixed; left:50%; bottom:24px; transform:translateX(-50%);
+  background:var(--ink); color:var(--paper-hi); padding:.5em 1em; z-index:60; font-size:.92rem;
+  opacity:0; transition:opacity .25s; pointer-events:none; max-width:calc(100% - 32px);
+}
+.toast.show{ opacity:1; }
+
+/* 엔딩 자리 */
+#viewEnd{ min-height:100vh; display:flex; align-items:center; justify-content:center; padding:40px var(--gutter); }
+
+/* 개발 도구 */
+.devbar{ position:fixed; left:8px; bottom:8px; z-index:70; background:var(--paper-lo); border:1px solid var(--ink-soft); padding:8px; display:flex; flex-direction:column; gap:4px; font-size:.8rem; }
+.devbar .btn{ font-size:.8rem; padding:.25em .5em; }
+.devbar .devtoggle{ font-weight:600; }
+.devbar.folded{ padding:4px; opacity:.85; }
+.devbar.folded .btn:not(.devtoggle){ display:none; }
+
+/* ───────── 모바일: 세로 한 면 ───────── */
+@media (max-width: 760px){
+  body{ font-size:16px; }
+  .book{ grid-template-columns:1fr; }
+  .fold{ display:none; }
+  .page{ padding:22px 20px 28px; }
+  .page-index{ display:none; border-bottom:1px solid var(--rule); }
+  .book.index-open .page-index{ display:block; }
+  .idx-toggle{ display:inline-block; }
+  .ledger{ padding:18px 16px 32px 30px; }
+  .ledger::before{ left:6px; width:10px; }
+  .ledger::after{ left:auto; right:42%; }
+  .card-body{ padding-left:14px; }
+  .sundial-btn .sd-label{ display:none; }
+  .topbar .case-title{ flex-basis:100%; }
+}
+@media (prefers-reduced-motion: reduce){
+  *{ animation:none !important; transition:none !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- 타이틀 -->
+<section id="viewTitle">
+  <div class="title-sheet">
+    <h1 data-t="ui.caseTitle"></h1>
+    <p data-t="ui.caseSub"></p>
+    <div class="about" id="aboutBox"></div>
+    <div class="title-actions">
+      <label class="name-field"><span data-t="ui.nameLabel"></span>
+        <input id="playerName" type="text" maxlength="24" autocomplete="off" spellcheck="false">
+      </label>
+      <label class="name-field"><span data-t="ui.ticksLabel"></span>
+        <select id="tickCount">
+          <option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option>
+        </select>
+        <small class="ticks-note" data-t="ui.ticksNote"></small>
+      </label>
+      <button class="btn primary" id="btnStart" data-t="ui.start"></button>
+      <button class="btn" id="btnGuideTitle" type="button" data-t="ui.howTo"></button>
+      <button class="btn" id="btnLearnTitle" data-t="ui.learnMore" hidden></button>
+    </div>
+    <p class="note" data-t="ui.startNote"></p>
+  </div>
+</section>
+
+<!-- 배움 자료 허브 (notes 12장) -->
+<section id="viewLearn" hidden>
+  <div class="learn">
+    <div class="learn-head">
+      <h1 data-t="ui.learnMore"></h1>
+      <button class="btn" id="btnLearnBack" type="button" data-t="learn.ui.back"></button>
+    </div>
+    <p class="learn-intro" data-t="learn.ui.intro"></p>
+    <div id="learnShelves"></div>
+    <div class="learn-sources" id="learnSources"></div>
+  </div>
+</section>
+
+<!-- 조사 화면 -->
+<section id="viewGame" hidden>
+  <header class="topbar">
+    <div class="case-title" data-t="ui.caseTitle"></div>
+    <div class="tools">
+      <button class="sundial-btn" id="btnSundial" type="button">
+        <svg viewBox="0 0 64 38" aria-hidden="true">
+          <path d="M4 34 A28 28 0 0 1 60 34 Z" fill="#e6d9bb" stroke="#6b5644" stroke-width="1"/>
+          <g id="sdTicks"></g>
+          <g class="sd-shadow" id="sdShadow">
+            <line x1="32" y1="34" x2="32" y2="10" stroke="#3a2a1f" stroke-width="2.4" stroke-linecap="round" opacity=".75"/>
+          </g>
+          <circle cx="32" cy="34" r="2.4" fill="#3a2a1f"/>
+          <line x1="2" y1="34.5" x2="62" y2="34.5" stroke="#6b5644" stroke-width="1"/>
+        </svg>
+        <span class="sd-label"><span data-t="ui.sundial"></span><br><span id="sdState"></span></span>
+      </button>
+      <button class="btn" id="btnGuide" type="button" data-t="ui.howToShort"></button>
+      <button class="btn" id="btnHint"><span data-t="ui.hint"></span><b id="hintCount"></b></button>
+      <button class="btn" id="btnArchive" data-t="ui.archive"></button>
+      <button class="btn primary" id="btnLedger"><span id="ledgerBtnLabel" data-t="ui.ledger"></span><b id="clueCount"></b></button>
+    </div>
+  </header>
+
+  <main>
+    <!-- 처음 한 번 나오는 정약용의 도움말 -->
+    <div id="tipBox"></div>
+    <!-- 장면: 프롤로그, 라운드 1, 서고 -->
+    <div class="scene" id="scene" hidden></div>
+
+    <!-- 열람: 책 펼침면 -->
+    <div class="book" id="book">
+      <nav class="page page-index" id="pageIndex" aria-label="index">
+        <h2 data-t="ui.index"></h2>
+        <div id="indexList"></div>
+      </nav>
+      <div class="fold" aria-hidden="true"></div>
+      <article class="page page-body" id="pageBody">
+        <div class="body-head">
+          <h2 id="secTitle"></h2>
+          <button class="btn idx-toggle" id="btnIdxToggle" data-t="ui.index"></button>
+        </div>
+        <div id="secContent"></div>
+      </article>
+    </div>
+
+    <!-- 장부 -->
+    <div class="ledger" id="ledger" hidden>
+      <div class="ledger-head">
+        <h2 data-t="ui.ledgerTitle"></h2>
+        <button class="btn" id="btnBack" data-t="ui.backToFiles"></button>
+      </div>
+      <div class="tabs" role="tablist" id="tabs"></div>
+      <div id="tabPanel" role="tabpanel"></div>
+    </div>
+  </main>
+</section>
+
+<!-- 엔딩 자리 (뼈대) -->
+<section id="viewEnd" hidden>
+  <div class="title-sheet">
+    <h1 id="endTitle"></h1>
+    <div id="endBody" class="end-body"></div>
+    <div class="title-actions">
+      <button class="btn" id="btnEndLearn" data-t="ui.learnMore"></button>
+      <button class="btn primary" id="btnEndTitle" data-t="ui.toTitle"></button>
+    </div>
+  </div>
+</section>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div id="overlayRoot"></div>
+
+<script src="data/case.js"></script>
+<script src="lang/ko.js"></script>
+<script src="lang/en.js"></script>
+<script>
+(function(){
+"use strict";
+var C = window.CASE;
+var params = new URLSearchParams(location.search);
+var LANG = "en";   /* 배포판은 영어만. ko.js는 원본 보관과 빠진 문장의 대체용 */
+var DEV = params.get("dev") === "1";
+document.documentElement.lang = LANG;
+
+/* ───────── 문장 찾기: 현재 언어 → 한국어 원본 → 키 ───────── */
+function dig(obj, key){
+  return key.split(".").reduce(function(o,k){ return (o && o[k] !== undefined) ? o[k] : undefined; }, obj);
+}
+function raw(key){
+  var v = dig(window.LANG[LANG], key);
+  if (v === undefined) v = dig(window.LANG.ko, key);
+  return v;
+}
+/* 용어 토큰 {{t:key}}: 맥락(ctx)에서 처음이면 완전한 형태, 이후엔 짧은 형태 */
+var PLAIN_TERMS = false;
+/* 괄호 없이 영어 이름만으로 (서고 문서 목록) */
+function tPlain(key){ PLAIN_TERMS = true; try { return t(key); } finally { PLAIN_TERMS = false; } }
+function terms(str, ctx){
+  /* {{seen:key}}: 본문에 직접 풀어 쓴 용어를 "이미 나옴"으로 표시만 한다 (화면에는 아무것도 안 나옴) */
+  str = String(str).replace(/\{\{seen:([a-z0-9_]+)\}\}/gi, function(_, k){ if (ctx) ctx.add(k); return ""; });
+  return String(str).replace(/\{\{t:([a-z0-9_]+)\}\}('s)?/gi, function(_, k, poss, at, whole){
+    var tm = dig(window.LANG[LANG], "terms." + k) || dig(window.LANG.ko, "terms." + k);
+    if (!tm) return k;
+    /* 이름 속 하이픈에서 줄이 끊기지 않게 (Bong-ryeon) */
+    var nb = function(x){ return x.replace(/([A-Za-z])-([a-z])/g, "$1\u2011$2"); };
+    var out;
+    if (PLAIN_TERMS){ var cut0 = tm.full.indexOf(" ("); out = cut0 > 0 ? tm.full.slice(0, cut0) : tm.full; }   /* 서고: 영어 이름만 */
+    else if (ctx && ctx.has(k)) out = tm.short;
+    else { if (ctx) ctx.add(k); out = tm.full; }
+    /* 영어 이름이 먼저 오므로, 문장 첫머리에 오면 첫 글자를 대문자로 */
+    if (/(^|[.!?]["\u201d]?\s+)["\u201c]?$/.test(whole.slice(0, at))) out = out.charAt(0).toUpperCase() + out.slice(1);
+    /* 소유격은 괄호 앞으로: complainant's (Goju, 고주) */
+    if (poss){
+      var cut = out.indexOf(" ("), head = cut > 0 ? out.slice(0, cut) : out;
+      out = head + (/s$/.test(head) ? "'" : "'s") + (cut > 0 ? out.slice(cut) : "");
+    }
+    return nb(out);
+  });
+}
+function t(key, vars, ctx){
+  var v = raw(key);
+  if (v === undefined || typeof v === "object") return key;
+  v = terms(v, ctx || new Set());
+  if (vars) v = v.replace(/\{(\w+)\}/g, function(_, n){ return vars[n] !== undefined ? vars[n] : "{" + n + "}"; });
+  return v;
+}
+function el(tag, attrs, kids){
+  var e = document.createElement(tag);
+  if (attrs) Object.keys(attrs).forEach(function(k){
+    if (k === "text") e.textContent = attrs[k];
+    else if (k === "class") e.className = attrs[k];
+    else if (k.slice(0,2) === "on") e.addEventListener(k.slice(2), attrs[k]);
+    else e.setAttribute(k, attrs[k]);
+  });
+  (kids || []).forEach(function(c){ if (c) e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+  return e;
+}
+function applyStatic(){
+  document.querySelectorAll("[data-t]").forEach(function(n){ n.textContent = t(n.getAttribute("data-t")); });
+  document.title = t("ui.caseTitle");
+  var gb = document.getElementById("btnGuide"); gb.setAttribute("aria-label", t("ui.howTo")); gb.title = t("ui.howTo");
+  var about = document.getElementById("aboutBox"); about.textContent = "";
+  var actx = new Set(["heumheum"]);   /* 부제에서 이미 풀이함 */
+  (raw("ui.about") || []).forEach(function(b){
+    about.appendChild(el("h2", { text:b.h }));
+    about.appendChild(el("p", { text:terms(b.p, actx) }));
+  });
+  var pn = document.getElementById("playerName"); if (pn) pn.placeholder = t("ui.namePlaceholder");
+}
+
+/* ───────── 저장: "엔딩을 봤다" 표시 하나만 ───────── */
+var memEnding = false;
+function endingSeen(){ try { return localStorage.getItem("hbr.endingSeen") === "1" || memEnding; } catch(e){ return memEnding; } }
+function markEndingSeen(){ memEnding = true; try { localStorage.setItem("hbr.endingSeen","1"); } catch(e){} }
+
+/* ───────── 상태 (메모리) ───────── */
+var S;
+function freshState(){
+  return {
+    phase: "prologue",        // prologue → persuade → archive → read
+    docs: new Set(),          // 가져온 문서
+    learnFound: new Set(),    // 배움 카드 "발견됨" (B2: 복검 문서, C8: 옥중 기록)
+    principlesGiven: false,
+    collected: [],            // 단서 ID, 모은 순서
+    starred: new Set(),
+    expanded: new Set(),
+    read: new Set(),
+    seals: new Set(),
+    records: [],              // 대조 기록 { a, b, rel, note, key }
+    selected: [],             // 대조하려고 고른 단서 (최대 2)         // 검 도장을 찍은 섹션 (t_wife, t_neighbors)
+    flawsRevealed: new Set(),
+    flawsConfirmed: new Set(),
+    ready: false,             // H1~H7을 모두 확정해 회계를 올릴 수 있음
+    sundial: 0,
+    hintsLeft: C.limits.hints,
+    section: "overview",
+    view: "scene",            // scene | read | ledger
+    backTo: "scene",          // 장부를 닫으면 돌아갈 화면
+    tab: "clues",
+    tips: new Set(),          // 이미 보여 준 도움말
+    over: false
+  };
+}
+
+/* ───────── 섹션 ───────── */
+function sectionById(id){ return C.sections.filter(function(s){ return s.id === id; })[0]; }
+function isOpen(sec){ return !!sec.always || (sec.doc && S.docs.has(sec.doc)); }
+function sentenceText(b){
+  var v = raw("sent." + b.s);
+  if (typeof v === "string") return v;
+  if (b.clue) return raw("clue." + b.clue + ".text") || b.s;
+  return b.s;
+}
+
+function renderIndex(){
+  var box = document.getElementById("indexList");
+  box.textContent = "";
+  C.groups.forEach(function(g){
+    var secs = C.sections.filter(function(s){ return s.group === g; });
+    var wrap = el("div", { "class":"idx-group" });
+    var single = secs.length === 1 && t("sec." + secs[0].id) === t("group." + g);
+    if (!single) wrap.appendChild(el("div", { "class":"idx-group-title", text:t("group." + g) }));
+    secs.forEach(function(s){
+      var open = isOpen(s);
+      var b = el("button", { "class":"idx-item" + (open ? "" : " locked"), type:"button" });
+      b.appendChild(document.createTextNode(t("sec." + s.id)));
+      if (open && S.read.has(s.id) && s.id !== S.section) b.appendChild(el("span", { "class":"read-dot", "aria-hidden":"true" }));
+      if (!open){ b.setAttribute("aria-disabled","true"); b.appendChild(el("span", { "class":"lock-note", text:t("ui.locked") })); }
+      if (s.id === S.section) b.setAttribute("aria-current","true");
+      if (open) b.addEventListener("click", function(){ openSection(s.id); });
+      wrap.appendChild(b);
+    });
+    box.appendChild(wrap);
+  });
+}
+
+function sentenceNode(b, ctx){
+  var text = sentenceText(b);
+  var clueId = b.clue || b.s;            // 단서가 아닌 문장도 모을 수 있다 (notes 5장)
+  var span = el("span", { "class":"sent" + (S.collected.indexOf(clueId) >= 0 ? " inked" : ""), tabindex:"0", role:"button", "data-clue":clueId });
+  span.textContent = terms(text, ctx);
+  function act(){ collect(clueId, span); }
+  span.addEventListener("click", act);
+  span.addEventListener("keydown", function(e){ if (e.key === "Enter" || e.key === " "){ e.preventDefault(); act(); } });
+  return span;
+}
+
+function openSection(id){
+  var sec = sectionById(id);
+  if (!sec || !isOpen(sec)) return;
+  S.section = id;
+  S.read.add(id);
+  var hadFlaws = S.flawsRevealed.size;
+  C.flaws.forEach(function(f){ if (f.revealOn === id) S.flawsRevealed.add(f.id); });
+  if (!hadFlaws && S.flawsRevealed.size) showTip("flaws");
+  checkFlaws();
+  var ctx = new Set();
+  document.getElementById("secTitle").textContent = t("sec." + id, null, ctx);
+  var box = document.getElementById("secContent");
+  box.textContent = "";
+  var holder = el("div", { "class":"sentences reveal" });
+  if (sec.layout === "people"){
+    var grid = el("div", { "class":"people" });
+    sec.blocks.forEach(function(b){
+      var name = t("person." + b.person);
+      grid.appendChild(el("div", { "class":"person" }, [
+        el("div", { "class":"mark", text:name.charAt(0), "aria-hidden":"true" }),
+        el("div", { "class":"pname", text:name }),
+        el("div", { "class":"pdesc" }, [ sentenceNode(b, ctx) ])
+      ]));
+    });
+    holder.appendChild(grid);
+  } else {
+    sec.blocks.forEach(function(b){
+      if (b.head) holder.appendChild(el("div", { "class":"doc-head", text:t(b.head, null, ctx) }));
+      else if (b.pending) holder.appendChild(el("p", { "class":"pending-note", text:t(b.pending) }));
+      else {
+        var kids = [];
+        if (b.label) kids.push(el("span", { "class":"sent-lbl", text:t("ui.lbl." + b.label) }), " ");
+        if (b.quote === "open" || b.quote === "both") kids.push("\u201c");
+        kids.push(sentenceNode(b, ctx));
+        if (b.quote === "close" || b.quote === "both") kids.push("\u201d");
+        holder.appendChild(el("p", { "class":"sent-p" + (b.quote ? " quoted" : "") + (b.label ? " labeled" : "") }, kids));
+      }
+    });
+  }
+  if (sec.seal) holder.appendChild(sealArea(sec, false));
+  box.appendChild(holder);
+  document.getElementById("book").classList.remove("index-open");
+  renderIndex();
+  updateCounts();
+}
+
+/* ───────── 검(檢) 도장 (notes 6장) ─────────
+ * 고주의 초사(t_wife)와 이웃의 초사(t_neighbors)에만 찍는다.
+ * 한 곳만 찍으면 A1이 "반쪽"으로 장부에 들어가고, 두 곳 모두 찍어야 A1이 완성된다. */
+var SEAL_SECTIONS = C.sections.filter(function(s){ return s.seal; }).map(function(s){ return s.id; });
+function a1Complete(){ return SEAL_SECTIONS.every(function(id){ return S.seals.has(id); }); }
+function sealArea(sec, fresh){
+  var area = el("div", { "class":"seal-area" });
+  if (S.seals.has(sec.id)){
+    area.appendChild(el("div", { "class":"geom" + (fresh ? " fresh" : ""), "aria-hidden":"true", text:"檢" }));
+    area.appendChild(el("p", { "class":"seal-note", text:t("ui.sealDone") }));
+  } else {
+    area.appendChild(el("p", { "class":"seal-note", text:t("ui.sealPrompt") }));
+    area.appendChild(el("button", { "class":"btn primary", type:"button", text:t("ui.sealDo"), onclick:function(){ askSeal(sec, area); } }));
+  }
+  return area;
+}
+/* 도장을 찍기 전에 "이 초사에 무엇이 없는가"를 고른다. 틀려도 해시계는 움직이지 않는다.
+ * 오답 두 개는 두 초사 모두에서 거짓이어야 한다 (김태명의 이름은 두 초사에 다 나오고, 두 초사 모두 누가 죽게 했는지 말한다). */
+var SEAL_CHOICES = [ { id:"nameKim", ok:false }, { id:"struck", ok:true }, { id:"who", ok:false } ];
+function askSeal(sec, area){
+  if (S.over) return;
+  area.textContent = "";
+  area.classList.add("asking");
+  area.appendChild(el("p", { "class":"seal-q", text:t("ui.sealAsk") }));
+  var list = el("div", { "class":"seal-choices" });
+  SEAL_CHOICES.forEach(function(c){
+    list.appendChild(el("button", { "class":"btn choice", type:"button", text:t("ui.sealChoice." + c.id), onclick:function(){
+      if (c.ok) stampSeal(sec, area);
+      else toast(t("ui.sealWrong"));
+    } }));
+  });
+  area.appendChild(list);
+  list.querySelector("button").focus();
+}
+function stampSeal(sec, area){
+  if (S.over || S.seals.has(sec.id)) return;
+  S.seals.add(sec.id);
+  area.replaceWith(sealArea(sec, true));
+  if (S.collected.indexOf("A1") < 0) S.collected.push("A1");
+  toast(t(a1Complete() ? "ui.sealComplete" : "ui.sealHalfToast"));
+  updateCounts();
+}
+
+/* ───────── 대조 (notes 8장, 13-2, 13-2b) ───────── */
+function canon(id){
+  var g = Object.keys(C.same).filter(function(k){ return C.same[k].indexOf(id) >= 0; })[0];
+  return g || id;
+}
+function pairKey(x, y){ return [canon(x), canon(y)].sort().join("|"); }
+function lookupPair(x, y){
+  var rawKey = [x, y].sort().join("|");
+  var ex = C.pairs.filter(function(q){ return q.exact && [q.a, q.b].sort().join("|") === rawKey; })[0];
+  if (ex) return { type:"pair", rel:ex.rel, note:"rec." + ex.id, key:rawKey };
+  var key = pairKey(x, y);
+  if (canon(x) === canon(y)) return { type:"pair", rel:"agree", note:"rec.same." + canon(x), key:key };
+  var p = C.pairs.filter(function(q){ return !q.exact && [q.a, q.b].sort().join("|") === key; })[0];
+  if (p) return { type:"pair", rel:p.rel, note:"rec." + p.id, key:key };
+  var h = C.hold.some(function(q){ return q.slice().sort().join("|") === key; });
+  return { type: h ? "hold" : "none", key:key };
+}
+function hasRecord(key){ return S.records.some(function(r){ return r.key === key; }); }
+function toggleSelect(id){
+  var i = S.selected.indexOf(id);
+  if (i >= 0) S.selected.splice(i, 1);
+  else if (S.selected.length >= 2){ toast(t("ui.cmp.max")); return; }
+  else S.selected.push(id);
+  renderLedger();
+}
+function startCompare(){
+  if (S.over || S.selected.length !== 2) return;
+  var x = S.selected[0], y = S.selected[1];
+  if ((x === "A1" || y === "A1") && !a1Complete()){ toast(t("ui.cmp.half")); return; }
+  var found = lookupPair(x, y);
+  if (hasRecord(found.key)){ toast(t("ui.cmp.dup")); return; }
+  var choices = el("div", { "class":"cmp-choices" });
+  var out = el("div", { "class":"cmp-out", "aria-live":"polite" });
+  var h = openSheet([
+    el("h3", { text:t("ui.cmp.title") }),
+    el("div", { "class":"cmp-pair" }, [x, y].map(function(id){
+      var ctx = new Set();
+      return el("div", { "class":"cmp-clue" }, [ el("b", { text:clueTitle(id, ctx) }), el("span", { text:clueText(id, ctx) }) ]);
+    })),
+    el("p", { "class":"seal-q", text:t("ui.cmp.ask") }),
+    choices, out
+  ]);
+  ["agree", "contra", "none"].forEach(function(c){
+    choices.appendChild(el("button", { "class":"btn choice", type:"button", text:t("ui.cmp.pick." + c), onclick:function(){ judge(c); } }));
+  });
+  choices.querySelector("button").focus();
+  function judge(c){
+    choices.remove();
+    var msg = null;
+    if (found.type === "pair"){
+      if (c === found.rel){
+        S.records.push({ a:x, b:y, rel:found.rel, note:found.note, key:found.key });
+        checkFlaws();
+        out.appendChild(el("div", { "class":"cmp-result" }, [
+          stampEn(t("ui.cmp.seal." + found.rel), t("ui.cmp.rel." + found.rel), "fresh"),
+          el("div", null, [ el("p", { text:t("ui.cmp.saved", { rel:t("ui.cmp.rel." + found.rel) }) }), el("p", { "class":"why", text:t(found.note) }) ])
+        ]));
+      } else if (c === "none") msg = "ui.cmp.lookAgain";
+      else msg = "ui.cmp.wrong";
+    } else if (found.type === "hold") msg = "ui.cmp.hold";
+    else msg = (c === "none") ? "ui.cmp.nothing" : "ui.cmp.wrong";
+    if (msg) out.appendChild(el("p", { text:t(msg) }));
+    if (msg !== "ui.cmp.lookAgain") S.selected = [];
+    renderLedger();
+    h.sheet.querySelector(".actions .btn").focus();
+    if (msg === "ui.cmp.wrong"){ advanceSundial(); if (S.over) h.close(); }
+  }
+}
+/* ───────── 헛점 확정 (notes 9장) ───────── */
+function specMet(pair){
+  var raw = pair.slice().sort().join("|"), can = pairKey(pair[0], pair[1]);
+  return S.records.some(function(r){ return r.key === raw || r.key === can; });
+}
+function needProgress(f){ return f.need.map(function(alts){ return alts.some(specMet); }); }
+function requiredFlaws(){ return C.flaws.filter(function(f){ return !f.optional; }); }
+function checkFlaws(){
+  var fresh = [];
+  C.flaws.forEach(function(f){
+    if (!S.flawsRevealed.has(f.id) || S.flawsConfirmed.has(f.id)) return;
+    if (needProgress(f).every(Boolean)){
+      S.flawsConfirmed.add(f.id);
+      if (f.learn) S.learnFound.add(f.learn);
+      fresh.push(f.id);
+    }
+  });
+  if (fresh.length) toast(t("ui.flaw.confirmedToast", { claim:t("flaw." + fresh[0] + ".claim") }));
+  if (!S.ready && requiredFlaws().every(function(f){ return S.flawsConfirmed.has(f.id); })){
+    S.ready = true;
+    S.tab = "flaws";
+    toast(t("ui.flaw.readyToast"));
+  }
+  return fresh;
+}
+
+function recordsFor(id){
+  return S.records.filter(function(r){ return canon(r.a) === canon(id) || canon(r.b) === canon(id); });
+}
+
+/* ───────── 수집 ───────── */
+function collect(clueId, span){
+  if (S.over) return;
+  if (S.collected.indexOf(clueId) >= 0){ toast(t("ui.alreadyCollected")); return; }
+  S.collected.push(clueId);
+  if (S.collected.length === 2) showTip("cross");
+  document.querySelectorAll('.sent[data-clue="' + clueId + '"]').forEach(function(n){ n.classList.add("inked"); });
+  toast(t("ui.collected"));
+  updateCounts();
+}
+
+/* ───────── 해시계 ───────── */
+/* 해시계 칸 수는 첫 화면에서 고른다 (C.limits.sundial). 그림자는 아침(-72°)에서 한낮(0°)까지 고르게 나뉜다 */
+function sdAngles(){
+  var n = C.limits.sundial, a = [];
+  for (var i = 0; i <= n; i++) a.push(-72 + 72 * i / n);
+  return a;
+}
+/* 칸마다 보여 줄 흠흠신서 대목(sundial.0~3)을 칸 수에 맞춰 고른다: 시작 0, 한낮 3, 그 사이는 1·2 */
+function sundialQuote(n){
+  var m = C.limits.sundial;
+  if (n <= 0) return 0;
+  if (n >= m) return 3;
+  return m <= 2 ? 1 : 1 + Math.floor((n - 1) * 2 / (m - 1));
+}
+function drawSundialTicks(){
+  var g = document.getElementById("sdTicks");
+  g.textContent = "";
+  sdAngles().forEach(function(a, i){
+    var r1 = 22, r2 = 27, rad = (a - 90) * Math.PI / 180;
+    var line = document.createElementNS("http://www.w3.org/2000/svg","line");
+    line.setAttribute("x1", 32 + r1 * Math.cos(rad)); line.setAttribute("y1", 34 + r1 * Math.sin(rad));
+    line.setAttribute("x2", 32 + r2 * Math.cos(rad)); line.setAttribute("y2", 34 + r2 * Math.sin(rad));
+    line.setAttribute("class", "sd-tick" + (i <= S.sundial && i > 0 ? " passed" : ""));
+    g.appendChild(line);
+  });
+}
+function updateSundial(animate){
+  document.getElementById("sdShadow").style.transform = "rotate(" + sdAngles()[S.sundial] + "deg)";
+  document.getElementById("sdState").textContent = t("ui.sundialState", { n:S.sundial, max:C.limits.sundial });
+  document.getElementById("btnSundial").setAttribute("aria-label", t("ui.sundial") + " " + t("ui.sundialState", { n:S.sundial, max:C.limits.sundial }));
+  drawSundialTicks();
+  if (animate){
+    var b = document.getElementById("btnSundial");
+    b.classList.remove("moved"); void b.offsetWidth; b.classList.add("moved");
+  }
+}
+/* 오답 때 부르는 함수. 이후 단계(라운드 1, 대조)에서 사용 */
+function advanceSundial(){
+  if (S.over) return;
+  S.sundial = Math.min(C.limits.sundial, S.sundial + 1);
+  updateSundial(true);
+  if (S.sundial >= C.limits.sundial){
+    S.over = true;
+    setTimeout(showBadEnding, 1500);
+  } else if (S.sundial === 1) showTip("sundial");
+}
+function showSundialQuote(){
+  var ctx = new Set();
+  openSheet([
+    el("h3", { text:t("ui.sundial") + " · " + t("ui.sundialState", { n:S.sundial, max:C.limits.sundial }) }),
+    el("p", { "class":"quote", text:t("sundial." + sundialQuote(S.sundial), null, ctx) }),
+    el("p", { "class":"cite", text:t("ui.sundialCite", null, ctx) })
+  ]);
+}
+
+/* ───────── 힌트 ─────────
+ * 서고에 있을 때: 1회 차감, "판결이 무엇에 기대었는지" (notes 4장)
+ * 조사 중: 대조·헛점 단계에서 연결 */
+function showHint(){
+  var kids = [ el("div", { "class":"speaker", text:t("npc.jeong") }) ];
+  var sec = sectionById(S.section);
+  var sealHint = S.phase === "read" && sec && sec.seal && !S.seals.has(sec.id);
+  if (S.phase === "archive" || sealHint){
+    if (S.hintsLeft > 0){
+      S.hintsLeft--;
+      kids.push(el("p", { text:t(sealHint ? "npc.hintSeal" : "npc.hintArchive") }));
+    } else kids.push(el("p", { text:t("npc.hintNone") }));
+  } else if (S.phase === "read"){
+    var line = investigationHint();
+    if (!line) kids.push(el("p", { text:t("npc.hintNoneNeeded") }));
+    else if (S.hintsLeft > 0){ S.hintsLeft--; kids.push(el("p", { text:t(line) })); }
+    else kids.push(el("p", { text:t("npc.hintNone") }));
+  } else {
+    kids.push(el("p", { text:t("npc.hintNone") }));
+  }
+  kids.push(el("p", { "class":"cite", text:t("ui.hintsLeft", { n:S.hintsLeft }) }));
+  updateCounts();
+  openSheet(kids);
+}
+
+/* 조사 중 힌트 (notes 10장): 처음 쓰면 방향, 두 번째는 구체적. 아직 확정하지 않은 헛점 가운데 앞의 것을 고른다. */
+function investigationHint(){
+  if (!S.docs.has("D_CHUGO")) return "npc.hintNeedTrial";
+  if (!S.flawsRevealed.size) return "npc.hintReadTrial";
+  var f = requiredFlaws().filter(function(x){ return S.flawsRevealed.has(x.id) && !S.flawsConfirmed.has(x.id); })[0];
+  if (!f) return S.ready ? null : "npc.hintReadKim";
+  return "hint." + f.id + (S.hintsLeft >= 2 ? ".dir" : ".spec");
+}
+
+/* ───────── 회계 (notes 9장) ───────── */
+function runReport(){
+  S.phase = "report";
+  setView("scene");
+  var box = sceneBox();
+  box.textContent = "";
+  var ctx = new Set();
+  var doc = el("div", { "class":"report" }, [
+    el("div", { "class":"speaker", text:t("npc.jeong") }),
+    el("p", { text:t("report.intro") }),
+    el("h2", { text:t("report.title", null, ctx) }),
+    el("p", { text:t("report.open", null, ctx) })
+  ]);
+  var ol = el("ol");
+  C.flaws.forEach(function(f){
+    if (!S.flawsConfirmed.has(f.id)) return;
+    ol.appendChild(el("li", null, [ el("b", { text:t(f.missed ? "report.missed" : "report.claim", { claim:t("flaw." + f.id + ".claim") }) }), document.createTextNode(t(raw("report.why." + f.id) ? "report.why." + f.id : "flaw." + f.id + ".why", null, ctx)) ]));
+  });
+  doc.appendChild(ol);
+  doc.appendChild(el("p", { text:t("report.close", null, ctx) }));
+  var row = el("div", { "class":"seal-row" });
+  var go = el("button", { "class":"btn primary", type:"button", text:t("report.stamp") });
+  go.addEventListener("click", function(){
+    go.remove();
+    row.appendChild(el("div", { "class":"geom fresh", "aria-hidden":"true", text:"啓" }));
+    setTimeout(showGoodEnding, 1200);
+  });
+  row.appendChild(go);
+  doc.appendChild(row);
+  box.appendChild(doc);
+  go.focus();
+}
+/* ───────── 장면: 대사와 선택지 ───────── */
+function sceneBox(){ return document.getElementById("scene"); }
+/* 대사 속 {name}·{max}: 플레이어 이름, 해시계 눈금 수 */
+function lineVars(){
+  return { name:S.playerName || t("ui.nameDefault"), max:C.limits.sundial,
+           addr:S.playerName ? t("ui.addrNamed", { name:S.playerName }) : t("ui.addrPlain") };
+}
+function lineNode(speakerKey, textKey, ctx){
+  ctx = ctx || new Set();
+  var n = el("div", { "class":"line" + (speakerKey ? "" : " narration") });
+  if (speakerKey) n.appendChild(el("div", { "class":"speaker", text:t(speakerKey, null, ctx) }));
+  n.appendChild(el("p", { text:t(textKey, lineVars(), ctx) }));
+  return n;
+}
+/* lines: [[화자 키 또는 null, 문장 키, 딸린 일, 다음 단추 문구 키], ...] 한 줄씩 보여 주고 끝나면 done()
+ * ctx를 넘기면 여러 장면이 용어 풀이를 함께 쓴다 (앞 장면에서 풀이한 용어는 짧게) */
+function playLines(lines, done, ctx){
+  var box = sceneBox();
+  box.textContent = "";
+  var i = 0;
+  var actions = el("div", { "class":"scene-actions" });
+  var next = el("button", { "class":"btn primary next", type:"button", text:t("scene.next") });
+  actions.appendChild(next);
+  function step(){
+    if (S.over) return;
+    box.querySelectorAll(".line").forEach(function(n){ n.classList.add("past"); });
+    var node = lineNode(lines[i][0], lines[i][1], ctx);
+    if (lines[i][4] === "interrupt"){
+      node.classList.add("interrupt");
+      var sp = node.querySelector(".speaker"); if (sp) sp.after(el("span", { "class":"burst", "aria-hidden":"true", text:"!" }));
+      box.classList.remove("jolt"); void box.offsetWidth; box.classList.add("jolt");
+    }
+    box.insertBefore(node, actions);
+    next.textContent = t(lines[i][3] || "scene.next");
+    i++;
+    if (lines[i - 1][2]) lines[i - 1][2]();     // 줄에 딸린 일 (예: 원칙 면 지급)
+    next.focus();
+  }
+  next.addEventListener("click", function(){ if (i < lines.length) step(); else done(); });
+  box.appendChild(actions);
+  step();
+}
+
+/* ───────── 프롤로그 ───────── */
+function runPrologue(){
+  S.phase = "prologue";
+  S.sceneCtx = new Set();   // 프롤로그와 설득 장면이 함께 쓰는 용어 풀이 맥락
+  setView("scene");
+  playLines([
+    [null, "scene.prologue.l1"],
+    [null, "scene.prologue.l2"],
+    ["npc.jeong", "scene.prologue.l3", function(){
+      S.principlesGiven = true; S.tab = "principles"; updateTopbar(); toast(t("scene.principlesAdded"));
+    }],
+    ["npc.jeong", "scene.prologue.l4"]
+  ], runPersuade, S.sceneCtx);
+}
+
+/* ───────── 라운드 1: 설득 ───────── */
+var CHOICES = [ { id:"years", ok:false }, { id:"king", ok:true }, { id:"rank", ok:false } ];
+function runPersuade(){
+  S.phase = "persuade";
+  S.tried = new Set();
+  playLines([
+    ["npc.jeong", "scene.r1.l1", null, "scene.r1.go"],
+    ["npc.official", "scene.r1.l2", null, null, "interrupt"]
+  ], showChoices, S.sceneCtx);
+}
+function showChoices(){
+  if (S.over) return;
+  var box = sceneBox();
+  var old = box.querySelector(".scene-actions"); if (old) old.remove();
+  /* 선택하는 동안 마지막 대사(관원의 말)는 흐리게 하지 않는다 */
+  var lines = box.querySelectorAll(".line");
+  lines.forEach(function(n, i){ n.classList.toggle("past", i < lines.length - 1); });
+  var actions = el("div", { "class":"scene-actions" }, [ el("p", { "class":"ask", text:t("scene.r1.ask") }) ]);
+  CHOICES.forEach(function(c){
+    if (S.tried.has(c.id)) return;
+    actions.appendChild(el("button", { "class":"btn", type:"button", text:t("scene.r1.choice." + c.id), onclick:function(){ pick(c); } }));
+  });
+  box.appendChild(actions);
+  var first = actions.querySelector("button"); if (first) first.focus();
+}
+function pick(c){
+  var box = sceneBox();
+  box.querySelector(".scene-actions").remove();
+  box.querySelectorAll(".line").forEach(function(n){ n.classList.add("past"); });
+  box.appendChild(lineNode(null, "scene.r1.choice." + c.id));
+  box.appendChild(lineNode("npc.official", "scene.r1.reply." + c.id));
+  if (c.ok){
+    box.appendChild(el("div", { "class":"scene-actions" }, [
+      el("button", { "class":"btn primary next", type:"button", text:t("scene.next"), onclick:function(){ openArchive(true); } })
+    ]));
+    box.querySelector(".next").focus();
+  } else {
+    S.tried.add(c.id);
+    advanceSundial();
+    if (S.over) return;
+    toast(t("scene.r1.wrong"));
+    showChoices();
+  }
+}
+
+/* ───────── 서고: 문서 고르기 (notes 4장) ─────────
+ * 처음: 7건 중 최대 5건. 필수 여부는 보여 주지 않는다.
+ * 다시 올 때: 가져간 문서를 돌려주고 바꿀 수 있다. 처음 바꾸어 가져갈 때만 해시계 +1,
+ *            그 뒤로는 몇 번을 바꾸어도 해시계는 그대로. 바꾸지 않고 돌아가도 그대로. */
+function openArchive(first){
+  S.phase = "archive";
+  S.archiveFirst = !!first;
+  if (first) showTip("archive");
+  setView("scene");
+  var pickSet = new Set(S.docs);
+  var max = C.limits.docsToTake;
+  var box = sceneBox();
+  box.textContent = "";
+  box.appendChild(el("h2", { style:"margin:0 0 .6em; font-size:1.4rem", text:t("archive.title") }));
+  box.appendChild(lineNode("npc.clerk", first ? "archive.clerkFirst" : "archive.clerkAgain"));
+  var shelf = el("div", { "class":"shelf" });
+  var count = el("span", { "class":"count" });
+  var confirm = el("button", { "class":"btn primary", type:"button" });
+  function same(){ return pickSet.size === S.docs.size && Array.from(pickSet).every(function(d){ return S.docs.has(d); }); }
+  function refresh(){
+    count.textContent = t("archive.count", { n:pickSet.size, max:max });
+    confirm.textContent = t(first ? "archive.take" : (S.archivePaid ? "archive.swapFree" : "archive.swap"));
+    confirm.disabled = pickSet.size === 0 || (!first && same());
+    shelf.querySelectorAll(".docbox").forEach(function(b){ b.setAttribute("aria-pressed", String(pickSet.has(b.getAttribute("data-doc")))); });
+  }
+  C.docs.forEach(function(d){
+    var b = el("button", { "class":"docbox", type:"button", "data-doc":d.id, "aria-pressed":"false" }, [
+      el("span", { "class":"dname", text:tPlain("doc." + d.id) }),
+      el("span", { "class":"ddesc", text:tPlain("docDesc." + d.id) }),
+      el("span", { "class":"seal", "aria-hidden":"true", text:t("archive.taken") })
+    ]);
+    b.addEventListener("click", function(){
+      if (pickSet.has(d.id)) pickSet.delete(d.id);
+      else if (pickSet.size >= max){ toast(t("archive.full")); return; }
+      else pickSet.add(d.id);
+      refresh();
+    });
+    shelf.appendChild(b);
+  });
+  confirm.addEventListener("click", function(){
+    var changed = !same();
+    S.docs = new Set(pickSet);
+    if (S.docs.has("D_BOKGEOM")) S.learnFound.add("B2");
+    if (S.docs.has("D_PRISON")) S.learnFound.add("C8");
+    if (first){
+      playLines([["npc.jeong", "scene.r1.done"]], enterFiles);
+    } else {
+      if (changed && !S.archivePaid){ S.archivePaid = true; advanceSundial(); if (S.over) return; toast(t("archive.moved")); }
+      enterFiles();
+    }
+  });
+  var btns = el("div", { "class":"btns" }, [confirm]);
+  if (!first) btns.appendChild(el("button", { "class":"btn", type:"button", text:t("archive.leave"), onclick:enterFiles }));
+  box.appendChild(shelf);
+  box.appendChild(el("div", { "class":"shelf-foot" }, [count, btns]));
+  refresh();
+}
+
+/* ───────── 문안 조사 시작 ───────── */
+function enterFiles(){
+  S.phase = "read";
+  setView("read");
+  showTip("files");
+  openSection(isOpen(sectionById(S.section)) ? S.section : "overview");
+}
+
+/* ───────── 대화 상자 ───────── */
+var lastFocus = null;
+function openSheet(children){
+  lastFocus = document.activeElement;
+  var root = document.getElementById("overlayRoot");
+  var closeBtn = el("button", { "class":"btn", type:"button", text:t("ui.close") });
+  var sheet = el("div", { "class":"sheet", role:"dialog", "aria-modal":"true" }, children.concat([ el("div", { "class":"actions" }, [closeBtn]) ]));
+  var ov = el("div", { "class":"overlay" }, [sheet]);
+  function close(){ root.textContent = ""; document.removeEventListener("keydown", onKey); if (lastFocus) lastFocus.focus(); }
+  function onKey(e){ if (e.key === "Escape") close(); }
+  closeBtn.addEventListener("click", close);
+  ov.addEventListener("click", function(e){ if (e.target === ov) close(); });
+  document.addEventListener("keydown", onKey);
+  root.textContent = "";
+  root.appendChild(ov);
+  closeBtn.focus();
+  return { sheet:sheet, close:close };
+}
+var toastTimer;
+function toast(msg){
+  var n = document.getElementById("toast");
+  n.textContent = msg; n.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(function(){ n.classList.remove("show"); }, 1400);
+}
+
+/* ───────── 처음 한 번 나오는 도움말 ─────────
+ * 대화 상자가 아니라 화면 위쪽에 붙는 쪽지라서, 열린 대조 상자 등을 가리거나 닫지 않는다. */
+function showTip(id){
+  if (!S || S.over || S.tips.has(id)) return;
+  S.tips.add(id);
+  var box = document.getElementById("tipBox");
+  box.textContent = "";
+  var ok = el("button", { "class":"btn", type:"button", text:t("ui.tip.ok"), onclick:function(){ box.textContent = ""; } });
+  var ctx = new Set(["jeong"]);   /* 이름 풀이는 프롤로그에서 이미 했다 */
+  box.appendChild(el("div", { "class":"tip", role:"note" }, [
+    el("div", { "class":"speaker", text:t("npc.jeong", null, ctx) }),
+    el("p", { text:t("ui.tip." + id, null, ctx) }),
+    ok
+  ]));
+}
+
+/* ───────── 플레이 안내 (넘겨 보는 쪽) ─────────
+ * 안내를 보는 동안 해시계는 움직이지 않는다 (시간은 오답에만 흐른다). */
+function guideFigure(id){
+  var F = function(k){ return t("ui.guide.fig." + k); };
+  var card = function(title, sub, on){ return el("div", { "class":"gcard" + (on ? " on" : "") }, [ title, sub ? el("small", { text:sub }) : null ]); };
+  var arrow = function(){ return el("span", { "class":"garrow", "aria-hidden":"true", text:"→" }); };
+  /* 도장 아래 영어 뜻을 작게 붙인다 (符合 Consistent, 相反 Contradictory, 確定 Confirmed) */
+  var STAMP_EN = {}; STAMP_EN[t("ui.cmp.seal.agree")] = t("ui.cmp.rel.agree"); STAMP_EN[t("ui.cmp.seal.contra")] = t("ui.cmp.rel.contra"); STAMP_EN[t("ui.flaw.stamp")] = t("ui.flaw.confirmed");
+  var stamp = function(txt){ return el("div", { "class":"gstamp" }, [ el("div", { "class":"rstamp small", "aria-hidden":"true", text:txt }), STAMP_EN[txt] ? el("small", { text:STAMP_EN[txt] }) : null ]); };
+  var fig = el("div", { "class":"gfig", "aria-hidden":"true" });
+  if (id === "task"){
+    fig.appendChild(card(F("memorial"), null, true));
+    fig.appendChild(stamp("確定"));
+  } else if (id === "files"){
+    fig.appendChild(card(F("doc1"), F("required") + " · " + F("taken"), true));
+    fig.appendChild(card(F("doc2"), F("required") + " · " + F("taken"), true));
+    fig.appendChild(card(F("doc3"), F("optional")));
+  } else if (id === "collect"){
+    fig.appendChild(el("span", { "class":"gsent", text:F("sentence") }));
+    fig.appendChild(arrow());
+    fig.appendChild(card(t("clue.E2.title"), F("card"), true));
+  } else if (id === "cross"){
+    fig.appendChild(card(t("clue.E1.title"), null, true));
+    fig.appendChild(card(t("clue.C1.title"), null, true));
+    fig.appendChild(stamp(t("ui.cmp.seal.agree")));
+  } else if (id === "flaws"){
+    fig.appendChild(card("?", F("unknown")));
+    fig.appendChild(arrow());
+    fig.appendChild(card(t("flaw.H1.claim"), null, true));
+    fig.appendChild(stamp(t("ui.flaw.stamp")));
+  } else if (id === "example"){
+    fig.appendChild(el("div", { "class":"gcol" }, [ card(t("clue.E2.title"), null, true), stamp(t("ui.cmp.seal.contra")) ]));
+    fig.appendChild(card(t("clue.C1.title"), null, true));
+    fig.appendChild(el("div", { "class":"gcol" }, [ card(t("clue.E1.title"), null, true), stamp(t("ui.cmp.seal.agree")) ]));
+  } else if (id === "sundial"){
+    var svg = document.getElementById("btnSundial").querySelector("svg").cloneNode(true);
+    svg.querySelector(".sd-shadow").removeAttribute("id");
+    svg.querySelector(".sd-shadow").style.transform = "rotate(" + sdAngles()[0] + "deg)";
+    var tg = svg.querySelector("#sdTicks"); tg.removeAttribute("id"); tg.textContent = "";
+    sdAngles().forEach(function(a){
+      var rad = (a - 90) * Math.PI / 180, ln = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      ln.setAttribute("x1", 32 + 22 * Math.cos(rad)); ln.setAttribute("y1", 34 + 22 * Math.sin(rad));
+      ln.setAttribute("x2", 32 + 27 * Math.cos(rad)); ln.setAttribute("y2", 34 + 27 * Math.sin(rad));
+      ln.setAttribute("class", "sd-tick"); tg.appendChild(ln);
+    });
+    fig.appendChild(svg);
+  }
+  return fig;
+}
+function openGuide(start){
+  var pages = raw("ui.guide.pages"), n = start || 0;
+  var wrap = el("div", { "class":"guide" });
+  var h = openSheet([wrap]);
+  h.sheet.setAttribute("aria-label", t("ui.howTo"));
+  function render(){
+    var P = pages[n], ctx = new Set();
+    wrap.textContent = "";
+    wrap.appendChild(el("h3", { text:P.title }));
+    wrap.appendChild(guideFigure(P.id));
+    var body = el("div", { "class":"gbody" });
+    var gv = function(x){ return terms(x, ctx).replace("{max}", C.limits.sundial); };
+    (P.body || []).forEach(function(x){ body.appendChild(el("p", { text:gv(x) })); });
+    if (P.steps){
+      var ol = el("ol");
+      P.steps.forEach(function(x){ ol.appendChild(el("li", { text:terms(x, ctx) })); });
+      body.appendChild(ol);
+    }
+    (P.after || []).forEach(function(x){ body.appendChild(el("p", { text:terms(x, ctx) })); });
+    wrap.appendChild(body);
+    var prev = el("button", { "class":"btn", type:"button", text:t("ui.guide.prev"), onclick:function(){ n--; render(); } });
+    var last = n === pages.length - 1;
+    var next = el("button", { "class":"btn primary", type:"button", text:t(last ? "ui.guide.done" : "ui.guide.next"), onclick:function(){ if (last) h.close(); else { n++; render(); } } });
+    prev.disabled = n === 0;
+    if (last) next.style.visibility = "hidden";   /* 마지막 쪽은 아래 "닫기"로 닫는다 */
+    wrap.appendChild(el("div", { "class":"gnav" }, [ prev, el("span", { "class":"gpage", text:t("ui.guide.page", { n:n + 1, max:pages.length }) }), next ]));
+    (last ? h.sheet.querySelector(".actions .btn") : next).focus();
+    h.sheet.scrollTop = 0;
+  }
+  render();
+}
+
+/* ───────── 장부 ───────── */
+/* 화면 안의 전환: scene(장면) | read(열람) | ledger(장부) */
+function setView(v){
+  if (v === "ledger" && S.view !== "ledger") S.backTo = S.view;
+  S.view = v;
+  sceneBox().hidden = v !== "scene";
+  document.getElementById("book").hidden = v !== "read";
+  document.getElementById("ledger").hidden = v !== "ledger";
+  if (v === "ledger") renderLedger();
+  updateTopbar();
+  window.scrollTo(0, 0);
+}
+function showLedger(on){ setView(on ? "ledger" : (S.backTo || "read")); }
+function updateTopbar(){
+  document.getElementById("btnLedger").hidden = S.view === "ledger" || !S.principlesGiven;
+  document.getElementById("btnArchive").hidden = S.phase !== "read";
+  document.getElementById("btnHint").hidden = S.phase === "prologue" || S.phase === "persuade" || S.phase === "report";
+  document.getElementById("btnLedger").hidden = document.getElementById("btnLedger").hidden || S.phase === "report";
+  var back = document.getElementById("btnBack");
+  back.textContent = t(S.backTo === "scene" ? "ui.close" : "ui.backToFiles");
+}
+function renderTabs(){
+  var box = document.getElementById("tabs");
+  box.textContent = "";
+  C.ledgerTabs.forEach(function(id){
+    var b = el("button", { "class":"tab", role:"tab", type:"button", "aria-selected": String(S.tab === id), id:"tab-" + id });
+    b.appendChild(document.createTextNode(t("ui.tab." + id)));
+    var n = null;
+    if (id === "clues") n = S.collected.length;
+    if (id === "flaws") n = S.flawsRevealed.size ? S.flawsConfirmed.size + "/" + S.flawsRevealed.size : null;
+    if (id === "records") n = S.records.length;
+    if (n) b.appendChild(el("span", { "class":"count", text:String(n) }));
+    b.addEventListener("click", function(){ S.tab = id; renderLedger(); });
+    box.appendChild(b);
+  });
+}
+function renderLedger(){
+  renderTabs();
+  var p = document.getElementById("tabPanel");
+  p.textContent = "";
+  p.setAttribute("aria-labelledby", "tab-" + S.tab);
+  ({ principles:panelPrinciples, clues:panelClues, records:panelRecords, flaws:panelFlaws, timeline:panelTimeline })[S.tab](p);
+}
+function panelPrinciples(p){
+  p.appendChild(el("p", { "class":"page-note", text:t("principle.pageNote") }));
+  C.principles.forEach(function(id){
+    var ctx = new Set();
+    var box = el("div", { "class":"principle" }, [
+      el("h3", { text:t("principle." + id + ".title", null, ctx) }),
+      el("p", { text:t("principle." + id + ".body", null, ctx) })
+    ]);
+    if (raw("principle." + id + ".cite")) box.appendChild(el("div", { "class":"cite", text:t("principle." + id + ".cite") }));
+    p.appendChild(box);
+  });
+}
+function clueMeta(id){
+  return C.clues[id] || { kind:null, basis:"record", person:"other" };
+}
+function clueTitle(id, ctx){
+  var v = raw("clue." + id + ".title");
+  if (typeof v === "string") return terms(v, ctx);
+  var sec = C.sections.map(function(s){ return s.blocks.filter(function(b){ return b.s === id; })[0]; }).filter(Boolean)[0];
+  var txt = sec ? sentenceText(sec) : id;
+  return terms(txt.length > 24 ? txt.slice(0, 24) + "…" : txt, ctx);
+}
+function clueText(id, ctx){
+  var v = raw("clue." + id + ".text");
+  if (typeof v === "string") return terms(v, ctx);
+  var b = C.sections.map(function(s){ return s.blocks.filter(function(x){ return x.s === id; })[0]; }).filter(Boolean)[0];
+  return terms(b ? sentenceText(b) : id, ctx);
+}
+function clueSources(id){
+  var names = [];
+  if (id === "A1") return SEAL_SECTIONS.filter(function(s){ return S.seals.has(s); }).map(function(s){ return t("group.testimony") + " · " + t("sec." + s); }).join(", ");
+  C.sections.forEach(function(s){
+    s.blocks.forEach(function(b){ if ((b.clue || b.s) === id) names.push(t("group." + s.group) === t("sec." + s.id) ? t("sec." + s.id) : t("group." + s.group) + " · " + t("sec." + s.id)); });
+  });
+  return names.filter(function(v, i, a){ return a.indexOf(v) === i; }).join(", ");
+}
+function card(id){
+  var m = clueMeta(id), ctx = new Set();
+  var open = S.expanded.has(id);
+  var star = el("button", { "class":"star", type:"button", "aria-pressed":String(S.starred.has(id)), "aria-label":t("ui.star"), text:S.starred.has(id) ? "★" : "☆" });
+  star.addEventListener("click", function(){ S.starred.has(id) ? S.starred.delete(id) : S.starred.add(id); renderLedger(); });
+  var tags = el("div", { "class":"tags" });
+  if (m.kind) tags.appendChild(el("span", { "class":"tag", text:t("kind." + m.kind) }));
+  /* "재구성" 표시는 카드를 펼쳤을 때 아래쪽 출처 줄에만 둔다 (제목 줄의 붉은 태그는 뺌) */
+  if (id === "A1" && !a1Complete()) tags.appendChild(el("span", { "class":"tag half", text:t("ui.sealHalf") }));
+  var tog = el("button", { "class":"toggle", type:"button", "aria-expanded":String(open), "aria-label":t(open ? "ui.fold" : "ui.expand"), text:open ? "−" : "+" });
+  tog.addEventListener("click", function(){ open ? S.expanded.delete(id) : S.expanded.add(id); renderLedger(); });
+  var picked = S.selected.indexOf(id) >= 0;
+  var title = el("button", { "class":"card-title pick", type:"button", "aria-pressed":String(picked), title:t("ui.cmp.selectLabel"), text:clueTitle(id, ctx) });
+  title.addEventListener("click", function(){ toggleSelect(id); });
+  var row = el("div", { "class":"card-row" }, [ star, title, tags, tog ]);
+  var c = el("div", { "class":"card" + (picked ? " selected" : "") }, [row]);
+  if (open){
+    c.appendChild(el("div", { "class":"card-body" }, [
+      el("p", { "class":"full", text:clueText(id, ctx) }),
+      (id === "A1" && !a1Complete()) ? el("p", { "class":"meta", text:t("ui.sealHalfNote") }) : null,
+      el("p", { "class":"meta", text:t("ui.source") + ": " + clueSources(id) }),
+      el("p", { "class":"meta", text:t("basis." + (m.basis || "record")) }),
+      raw("clueCite." + id) ? el("p", { "class":"meta", text:t("clueCite." + id) }) : null,
+      recordLine(id)
+    ]));
+  }
+  return c;
+}
+function recordLine(id){
+  var rs = recordsFor(id);
+  if (!rs.length) return el("p", { "class":"meta", text:t("ui.records") + ": " + t("ui.noRecordsForClue") });
+  var ul = el("ul", { "class":"rec-list" });
+  rs.forEach(function(r){
+    var other = canon(r.a) === canon(id) ? r.b : r.a;
+    if (canon(r.a) === canon(r.b)) other = (r.a === id) ? r.b : r.a;
+    ul.appendChild(el("li", { text:t("ui.cmp.rel." + r.rel) + " · " + clueTitle(other, new Set()) }));
+  });
+  return el("div", { "class":"meta" }, [ document.createTextNode(t("ui.records") + ":"), ul ]);
+}
+function compareBar(){
+  var go = el("button", { "class":"btn primary", type:"button", text:t("ui.cmp.go"), onclick:startCompare });
+  go.disabled = S.selected.length !== 2;
+  var kids = [ el("p", { "class":"cmp-note", text:t("ui.cmp.bar") }), el("span", { "class":"cmp-count", text:t("ui.cmp.count", { n:S.selected.length }) }), go ];
+  if (S.selected.length) kids.push(el("button", { "class":"btn", type:"button", text:t("ui.cmp.clear"), onclick:function(){ S.selected = []; renderLedger(); } }));
+  return el("div", { "class":"cmp-bar" }, kids);
+}
+function panelClues(p){
+  if (!S.collected.length){ p.appendChild(el("div", { "class":"empty", text:t("ui.empty.clues") })); return; }
+  if (S.collected.length >= 2) p.appendChild(compareBar());
+  C.persons.forEach(function(pid){
+    var ids = S.collected.filter(function(id){ return (clueMeta(id).person || "other") === pid; });
+    if (!ids.length) return;
+    var g = el("div", { "class":"pgroup" }, [ el("h3", { text:t("person." + pid) }) ]);
+    var kinds = ["inspection","testimony","circumstance","trial","absence",null];
+    kinds.forEach(function(k){
+      var sub = ids.filter(function(id){ return (clueMeta(id).kind || null) === k; });
+      if (!sub.length) return;
+      var kg = el("div", { "class":"kgroup" });
+      if (k) kg.appendChild(el("h4", { text:t("kind." + k) }));
+      sub.forEach(function(id){ kg.appendChild(card(id)); });
+      g.appendChild(kg);
+    });
+    p.appendChild(g);
+  });
+}
+/* 한자 도장 + 아래 작은 영어 뜻 (符合 Consistent, 相反 Contradictory, 確定 Confirmed) */
+function stampEn(han, en, extra){
+  return el("div", { "class":"stamp-en" }, [
+    el("div", { "class":"rstamp" + (extra ? " " + extra : ""), "aria-hidden":"true", text:han }),
+    el("small", { text:en })
+  ]);
+}
+function panelRecords(p){
+  if (!S.records.length){ p.appendChild(el("div", { "class":"empty", text:t("ui.empty.records") })); return; }
+  S.records.forEach(function(r){
+    var ctx = new Set();
+    p.appendChild(el("div", { "class":"record" }, [
+      stampEn(t("ui.cmp.seal." + r.rel), t("ui.cmp.rel." + r.rel), "small"),
+      el("div", { "class":"rbody" }, [
+        el("p", { "class":"rpair", text:t("ui.cmp.rel." + r.rel) + " · " + clueTitle(r.a, ctx) + " × " + clueTitle(r.b, ctx) }),
+        el("p", { "class":"rnote", text:t(r.note, null, ctx) })
+      ])
+    ]));
+  });
+}
+function panelFlaws(p){
+  if (!S.flawsRevealed.size){ p.appendChild(el("div", { "class":"empty", text:t("ui.empty.flaws") })); return; }
+  if (S.ready){
+    p.appendChild(el("div", { "class":"outline" }, [
+      el("h3", { text:t("outline.title") }),
+      el("p", { text:t("outline.body") }),
+      el("p", { "class":"doubt", text:t("outline.doubt") }),
+      el("div", { "class":"speaker", text:t("npc.jeong") }),
+      el("p", { text:t("report.call") }),
+      el("button", { "class":"btn primary", type:"button", text:t("report.go"), onclick:runReport })
+    ]));
+  }
+  p.appendChild(el("p", { "class":"flaw-legend", text:t("ui.flaw.legend") }));
+  C.flaws.forEach(function(f){
+    if (!S.flawsRevealed.has(f.id)) return;
+    var done = S.flawsConfirmed.has(f.id);
+    var claim = el("div", { "class":"fclaim" }, [ el("div", { "class":"ftext", text:t("flaw." + f.id + ".claim") }) ]);
+    if (f.optional) claim.firstChild.appendChild(el("span", { "class":"tag", style:"margin-left:.6em", text:t("ui.flawOptional") }));
+    if (done) claim.appendChild(el("p", { "class":"fwhy", text:t("flaw." + f.id + ".why") }));
+    else {
+      var prog = needProgress(f);
+      claim.appendChild(el("p", { "class":"fprog", "aria-label":t("ui.flaw.progress", { n:prog.filter(Boolean).length, max:prog.length }),
+        text:prog.map(function(b){ return b ? "●" : "○"; }).join(" ") }));
+    }
+    p.appendChild(el("div", { "class":"flaw" + (done ? " done" : "") }, [
+      el("div", { "class":"fid", text:f.id }),
+      claim,
+      done ? stampEn(t("ui.flaw.stamp"), t("ui.flaw.confirmed"))
+           : el("div", { "class":"slot", "aria-hidden":"true", text:t("ui.flawUnknown") })
+    ]));
+  });
+}
+function panelTimeline(p){
+  var ids = S.collected.filter(function(id){ return clueMeta(id).seq; })
+    .sort(function(a, b){ return clueMeta(a).seq - clueMeta(b).seq; });
+  if (!ids.length){ p.appendChild(el("div", { "class":"empty", text:t("ui.empty.timeline") })); return; }
+  var ol = el("ol", { "class":"timeline" });
+  ids.forEach(function(id){ ol.appendChild(el("li", { text:clueText(id, new Set()) })); });
+  p.appendChild(ol);
+}
+
+function updateCounts(){
+  document.getElementById("clueCount").textContent = S.collected.length ? String(S.collected.length) : "";
+  document.getElementById("hintCount").textContent = String(S.hintsLeft);
+  if (S.view === "ledger") renderTabs();
+}
+
+/* ───────── 화면 전환 ───────── */
+function show(viewId){
+  ["viewTitle","viewGame","viewEnd","viewLearn"].forEach(function(v){ document.getElementById(v).hidden = (v !== viewId); });
+  window.scrollTo(0, 0);
+}
+function toTitle(){
+  document.getElementById("btnLearnTitle").hidden = !endingSeen();
+  show("viewTitle");
+}
+function startGame(){
+  C.limits.sundial = parseInt(document.getElementById("tickCount").value, 10) || 3;
+  S = freshState();
+  document.getElementById("tipBox").textContent = "";
+  S.playerName = document.getElementById("playerName").value.trim();
+  show("viewGame");
+  updateSundial(false);
+  updateCounts();
+  runPrologue();
+}
+/* ───────── 엔딩 (notes 11장, 15장) ─────────
+ * 줄을 차례로 먹물이 번지듯 보여 준다. 끝에 각색 목록을 공개한다. */
+/* 엔딩은 이미 용어를 다 만난 뒤라 괄호 없이 영어 이름만 쓴다 */
+function renderEnding(kind){
+  PLAIN_TERMS = true;
+  try { renderEndingBody(kind); } finally { PLAIN_TERMS = false; }
+}
+function renderEndingBody(kind){
+  S.over = true;
+  markEndingSeen();
+  document.getElementById("endTitle").textContent = t("ending." + kind + ".title");
+  var body = document.getElementById("endBody");
+  body.textContent = "";
+  var delay = 0, ctx = new Set();
+  function add(node, gap){ node.style.animationDelay = delay + "s"; delay += gap; body.appendChild(node); }
+  raw("ending." + kind + ".lines").forEach(function(line){
+    if (line === "|brush") { add(el("div", { "class":"brush", "aria-hidden":"true" }), 1.2); return; }
+    var who = line.split("|");
+    if (who.length > 1) add(el("p", { "class":"eline speak" }, [ el("span", { "class":"who", text:t(who[0]) }), document.createTextNode(terms(who[1], ctx)) ]), 1.1);
+    else add(el("p", { "class":"eline", text:terms(line, ctx) }), 1.1);
+  });
+  var fact = el("div", { "class":"fact" });
+  raw("ending." + kind + ".facts").forEach(function(f){ fact.appendChild(el("p", { text:terms(f, ctx) })); });
+  add(fact, 0.6);
+  var ol = el("ol");
+  raw("ending.adapt.items").forEach(function(a){ ol.appendChild(el("li", { text:terms(a, ctx) })); });
+  add(el("details", null, [ el("summary", { text:t("ending.adapt.title") }), el("p", { "class":"note", text:t("ending.adapt.note") }), ol ]), 0);
+  show("viewEnd");
+}
+function showBadEnding(){ renderEnding("bad"); }
+function showGoodEnding(){ renderEnding("good"); }
+/* ───────── 배움 자료 허브 (notes 12장) ─────────
+ * 엔딩과 상관없이 열린다. "발견됨"은 지금(또는 방금 끝난) 조사 기록으로 판단한다. 못 찾은 카드도 읽을 수 있다. */
+var learnFrom = "viewTitle";
+function cardFound(c){
+  var f = c.find;
+  if (!f) return null;
+  if (f.flaw) return S.flawsConfirmed.has(f.flaw);
+  if (f.anyFlaw) return f.anyFlaw.some(function(h){ return S.flawsConfirmed.has(h); });
+  if (f.doc) return S.docs.has(f.doc) || S.learnFound.has(c.id);
+  if (f.read) return f.read.some(function(id){ return S.read.has(id); });
+  return null;
+}
+function learnMarks(c, box){
+  var found = cardFound(c);
+  if (found === true) box.appendChild(el("span", { "class":"tag found", text:t("learn.ui.found") }));
+  if (found === false) box.appendChild(el("span", { "class":"tag notfound", text:t("learn.ui.notFound") }));
+  if (c.context) box.appendChild(el("span", { "class":"tag ctx", text:t("learn.ui.context") }));
+  return box;
+}
+function openLearn(from){
+  learnFrom = from;
+  var box = document.getElementById("learnShelves");
+  box.textContent = "";
+  C.learn.forEach(function(sh){
+    var grid = el("div", { "class":"lcards" });
+    sh.cards.forEach(function(c){
+      var b = el("button", { "class":"lcard", type:"button" }, [
+        el("span", { "class":"lid", text:c.id }),
+        el("span", { "class":"ltitle", text:t("learn." + c.id + ".title") }),
+        learnMarks(c, el("span", { "class":"lmarks" }))
+      ]);
+      b.addEventListener("click", function(){ openCard(c); });
+      grid.appendChild(b);
+    });
+    box.appendChild(el("div", { "class":"shelf-block" }, [ el("h2", { text:t("learn.shelf." + sh.shelf) }), grid ]));
+  });
+  var src = document.getElementById("learnSources");
+  src.textContent = "";
+  src.appendChild(el("p", { text:t("learn.ui.sourcesTitle") }));
+  ["A", "B", "C", "D", "E"].forEach(function(k){ src.appendChild(el("p", { text:"[" + k + "] " + t("learn.ref." + k) })); });
+  show("viewLearn");
+}
+function openCard(c){
+  var ctx = new Set();
+  var kids = [ el("h3", { text:t("learn." + c.id + ".title", null, ctx) }) ];
+  var marks = learnMarks(c, el("div", { "class":"tags", style:"margin-bottom:.8em" }));
+  if (marks.childNodes.length) kids.push(marks);
+  var body = el("div", { "class":"lbody" });
+  var paras = raw("learn." + c.id + ".body");
+  (Array.isArray(paras) ? paras : [paras]).forEach(function(p){ body.appendChild(el("p", { text:terms(p, ctx) })); });
+  var table = raw("learn." + c.id + ".table");
+  if (Array.isArray(table)){
+    var tb = el("table");
+    table.forEach(function(row, i){ tb.appendChild(el("tr", null, row.map(function(cell){ return el(i === 0 ? "th" : "td", { text:terms(cell, ctx) }); }))); });
+    body.appendChild(tb);
+  }
+  kids.push(body);
+  var conn = raw("learn." + c.id + ".link");
+  if (conn) kids.push(el("div", { "class":"lconn" }, [ el("b", { text:t("learn.ui.connection") }), document.createTextNode(terms(conn, ctx)) ]));
+  kids.push(el("p", { "class":"lsrc", text:t("learn.ui.source") + ": " + t("learn." + c.id + ".src", null, ctx) }));
+  openSheet(kids).sheet.classList.add("lsheet");
+}
+
+
+/* ───────── 연결 ───────── */
+applyStatic();
+S = freshState();
+document.getElementById("btnStart").addEventListener("click", startGame);
+document.getElementById("tickCount").addEventListener("change", function(){ C.limits.sundial = parseInt(this.value, 10) || 3; });
+document.getElementById("playerName").addEventListener("keydown", function(e){ if (e.key === "Enter") startGame(); });
+document.getElementById("btnLearnTitle").addEventListener("click", function(){ openLearn("viewTitle"); });
+document.getElementById("btnEndLearn").addEventListener("click", function(){ openLearn("viewEnd"); });
+document.getElementById("btnLearnBack").addEventListener("click", function(){ if (learnFrom === "viewTitle") toTitle(); else show(learnFrom); });
+document.getElementById("btnEndTitle").addEventListener("click", toTitle);
+document.getElementById("btnSundial").addEventListener("click", showSundialQuote);
+document.getElementById("btnHint").addEventListener("click", showHint);
+document.getElementById("btnGuide").addEventListener("click", function(){ openGuide(0); });
+document.getElementById("btnGuideTitle").addEventListener("click", function(){ openGuide(0); });
+document.getElementById("btnArchive").addEventListener("click", function(){ openArchive(false); });
+document.getElementById("btnLedger").addEventListener("click", function(){ showLedger(true); });
+document.getElementById("btnBack").addEventListener("click", function(){ showLedger(false); });
+document.getElementById("btnIdxToggle").addEventListener("click", function(){ document.getElementById("book").classList.toggle("index-open"); });
+toTitle();
+
+/* 다른 단계에서 쓸 진입점 */
+window.HBR = { advanceSundial: advanceSundial, state: function(){ return S; } };
+
+/* ───────── 개발 도구 (?dev=1) ───────── */
+if (DEV){
+  /* 접어 두는 게 기본: 장면의 "다음" 단추 같은 화면 단추를 가리지 않게 */
+  var bar = el("div", { "class":"devbar folded" });
+  bar.appendChild(el("button", { "class":"btn devtoggle", type:"button", text:t("ui.devTitle"), "aria-expanded":"false", onclick:function(){
+    var open = bar.classList.toggle("folded") === false; this.setAttribute("aria-expanded", String(open));
+  } }));
+  [["ui.devSundial", function(){ advanceSundial(); }],
+   ["ui.devAllDocs", function(){ C.docs.forEach(function(d){ S.docs.add(d.id); }); openSection(S.section); }],
+   ["ui.devAllClues", function(){ SEAL_SECTIONS.forEach(function(id){ S.seals.add(id); }); Object.keys(C.clues).forEach(function(id){ if (S.collected.indexOf(id) < 0) S.collected.push(id); }); C.flaws.forEach(function(f){ S.flawsRevealed.add(f.id); }); openSection(S.section); if (S.view === "ledger") renderLedger(); }],
+   ["ui.devAllRecords", function(){
+      C.flaws.forEach(function(f){ S.flawsRevealed.add(f.id); f.need.forEach(function(alts){ var q = alts[0].map(function(x){ return C.same[x] ? C.same[x][0] : x; }), k = lookupPair(q[0], q[1]); if (!hasRecord(k.key)) S.records.push({ a:q[0], b:q[1], rel:k.rel, note:k.note, key:k.key }); }); });
+      checkFlaws(); if (S.view === "ledger") renderLedger();
+   }],
+   ["ui.devSkip", function(){
+      S.principlesGiven = true;
+      C.docs.forEach(function(d){ if (d.required) S.docs.add(d.id); });
+      enterFiles();
+   }],
+   ["ui.devReset", startGame]
+  ].forEach(function(x){ bar.appendChild(el("button", { "class":"btn", type:"button", text:t(x[0]), onclick:x[1] })); });
+  document.body.appendChild(bar);
+}
+})();
+</script>
+</body>
+</html>
